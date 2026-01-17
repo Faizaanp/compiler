@@ -30,6 +30,16 @@ def assemble_and_link(assembly_file, output_file):
         return False
     return True
 
+def run_lexer(preprocessed_code):
+    try:
+        with open(preprocessed_code, 'r') as f:
+            code = f.read()
+        tokens = lex(code)
+        return tokens
+    except Exception as e:
+        print(f"Lexing failed: {e}", file=sys.stderr)
+        return None
+    
 
 def main():
     parser = argparse.ArgumentParser(description="C Compiler Driver")
@@ -38,6 +48,7 @@ def main():
     parser.add_argument("--parse", action="store_true", help="Run lexer and parser only")
     parser.add_argument("--codegen", action="store_true", help="Run through code generation only")
     parser.add_argument("-S", action="store_true", help="Emit assembly file but don't assemble/link")
+    parser.add_argument("--debug", action="store_true", help="Enable debug output")
     
     args = parser.parse_args()
     
@@ -74,7 +85,9 @@ def main():
             return 1
         
         if args.lex:
-            # Clean up and exit after lexing
+            if args.debug:
+                for t in tokens:
+                    print(t)
             preprocessed_file.unlink(missing_ok=True)
             return 0
         
