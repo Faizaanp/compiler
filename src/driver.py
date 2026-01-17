@@ -100,7 +100,8 @@ def main():
             return 1
         
         if args.parse:
-            # Clean up and exit after parsing
+            if args.debug:
+                print(ast)
             preprocessed_file.unlink(missing_ok=True)
             return 0
         
@@ -113,7 +114,8 @@ def main():
             return 1
         
         if args.codegen:
-            # Clean up and exit after code generation
+            if args.debug:
+                print(assembly)
             preprocessed_file.unlink(missing_ok=True)
             return 0
         
