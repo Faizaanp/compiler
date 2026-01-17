@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+import sys
+import os
+import subprocess
+import argparse
+from pathlib import Path
+
+from lexer import lex
+from parser import parse
+from codegen import generate_assembly
+from emit import emit
+
+
+def preprocess(source_file, preprocessed_file):
+    """Run GCC preprocessor on the source file."""
+    cmd = ["gcc", "-E", "-P", source_file, "-o", preprocessed_file]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f"Preprocessing failed: {result.stderr}", file=sys.stderr)
+        return False
+    return True
+
+
+def assemble_and_link(assembly_file, output_file):
+    """Assemble and link the assembly file to produce an executable."""
+    cmd = ["gcc", assembly_file, "-o", output_file]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        print(f"Assembly/linking failed: {result.stderr}", file=sys.stderr)
+        return False
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description="C Compiler Driver")
+    parser.add_argument("source_file", help="Path to the C source file")
+    parser.add_argument("--lex", action="store_true", help="Run lexer only")
+    parser.add_argument("--parse", action="store_true", help="Run lexer and parser only")
+    parser.add_argument("--codegen", action="store_true", help="Run through code generation only")
+    parser.add_argument("-S", action="store_true", help="Emit assembly file but don't assemble/link")
+    
+    args = parser.parse_args()
+    
+    source_file = args.source_file
+    
+    if not os.path.exists(source_file):
+        print(f"Error: Source file '{source_file}' not found", file=sys.stderr)
+        return 1
+    
+    # Get file paths
+    source_path = Path(source_file)
+    base_name = source_path.stem
+    directory = source_path.parent
+    
+    preprocessed_file = directory / f"{base_name}.i"
+    assembly_file = directory / f"{base_name}.s"
+    output_file = directory / base_name
+    
+    try:
+        # Step 1: Preprocess
+        if not preprocess(source_file, str(preprocessed_file)):
+            return 1
+        
+        # Read preprocessed file
+        with open(preprocessed_file, 'r') as f:
+            preprocessed_code = f.read()
+        
+        # Step 2: Lex
+        try:
+            tokens = lex(preprocessed_code)
+        except Exception as e:
+            print(f"Lexing failed: {e}", file=sys.stderr)
+            preprocessed_file.unlink(missing_ok=True)
+            return 1
+        
+        if args.lex:
+            # Clean up and exit after lexing
+            preprocessed_file.unlink(missing_ok=True)
+            return 0
+        
+        # Step 3: Parse
+        try:
+            ast = parse(tokens)
+        except Exception as e:
+            print(f"Parsing failed: {e}", file=sys.stderr)
+            preprocessed_file.unlink(missing_ok=True)
+            return 1
+        
+        if args.parse:
+            # Clean up and exit after parsing
+            preprocessed_file.unlink(missing_ok=True)
+            return 0
+        
+        # Step 4: Generate assembly
+        try:
+            assembly = generate_assembly(ast)
+        except Exception as e:
+            print(f"Code generation failed: {e}", file=sys.stderr)
+            preprocessed_file.unlink(missing_ok=True)
+            return 1
+        
+        if args.codegen:
+            # Clean up and exit after code generation
+            preprocessed_file.unlink(missing_ok=True)
+            return 0
+        
+        # Step 5: Emit assembly
+        try:
+            emit(assembly, str(assembly_file))
+        except Exception as e:
+            print(f"Code emission failed: {e}", file=sys.stderr)
+            preprocessed_file.unlink(missing_ok=True)
+            return 1
+        
+        # Clean up preprocessed file
+        preprocessed_file.unlink(missing_ok=True)
+        
+        if args.S:
+            # Stop after emitting assembly file
+            return 0
+        
+        # Step 6: Assemble and link
+        if not assemble_and_link(str(assembly_file), str(output_file)):
+            assembly_file.unlink(missing_ok=True)
+            return 1
+        
+        # Clean up assembly file
+        assembly_file.unlink(missing_ok=True)
+        
+        return 0
+        
+    except Exception as e:
+        print(f"Compilation failed: {e}", file=sys.stderr)
+        # Clean up any intermediate files
+        preprocessed_file.unlink(missing_ok=True)
+        assembly_file.unlink(missing_ok=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

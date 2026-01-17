@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Compiler outputs
+*.i
+*.s
+*.o
+*.exe
+*.out
+a.out
+
+# Test outputs
+examples/*.i
+examples/*.s
+examples/*.exe
+examples/output
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+#test suite
+writing-a-c-compiler-tests/
+
+#example folder
+examples/
+
