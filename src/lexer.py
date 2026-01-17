@@ -14,7 +14,7 @@ class TokenType(Enum):
     RETURN = auto()
     VOID = auto()
 
-    INDETIFIER = auto()
+    IDENTIFIER = auto()
     CONSTANT = auto()
 
     OPEN_PARA = auto()
@@ -91,7 +91,7 @@ class Lexer:
                     if matched_text in self.KEYWORDS:
                         return Token(self.KEYWORDS[matched_text])
                     else:
-                        return Token(TokenType.INDETIFIER, matched_text)
+                        return Token(TokenType.IDENTIFIER, matched_text)
                 elif Token_type == 'CONSTANT':
                     return Token(TokenType.CONSTANT, matched_text)
                 
