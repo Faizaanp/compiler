@@ -101,7 +101,8 @@ def main():
         
         if args.parse:
             if args.debug:
-                print(ast)
+                from parser import pretty_print_ast
+                print(pretty_print_ast(ast))
             preprocessed_file.unlink(missing_ok=True)
             return 0
         
