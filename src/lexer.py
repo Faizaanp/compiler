@@ -24,8 +24,9 @@ class TokenType(Enum):
     SEMICOLON = auto()
 
     TILDE = auto()
-    DECREMENT = auto()
     MINUS = auto()
+    DECREMENT = auto()
+    
     PLUS = auto()
     ASTERISK = auto()
     SLASH = auto()
@@ -137,7 +138,7 @@ class Lexer:
             token = self.match_token()
             if token is None:
                 char = self.source_code[self.position]
-                self.error("Unrecognized token")
+                self.error(f"Unrecognized token: {char}")
             
             self.tokens.append(token)
         

@@ -9,12 +9,16 @@ def emit_operand(operand) -> str:
     if isinstance(operand, codegen.Imm):
         return f"${operand.value}"
     elif isinstance(operand, codegen.Register):
-        if operand.name == "eax":
-            return "%eax"
-        elif operand.name == "r10d":
-            return "%r10d"
+        register_map = {
+            "eax": "%eax",
+            "edx": "%edx",
+            "r10d": "%r10d",
+            "r11d": "%r11d"
+        }
+        if operand.name in register_map:
+            return register_map[operand.name]
         else:
-            return f"%{operand.name}"
+            raise Exception(f"Unknown register: {operand.name}")
     elif isinstance(operand, codegen.StackLocation):
         return f"{operand.offset}(%rbp)"
     else:
@@ -33,6 +37,22 @@ def emit_instruction(instruction: codegen.instruction) -> str:
             return f"    notl {operand}"
         else:
             raise Exception(f"Unknown unary operator: {instruction.operator}")
+    elif isinstance(instruction, codegen.Binary):
+        dest = emit_operand(instruction.dest)
+        src = emit_operand(instruction.src)
+        if isinstance(instruction.operator, codegen.Add):
+            return f"    addl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.Subtract):
+            return f"    subl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.Multiply):
+            return f"    imull {src}, {dest}"
+        else:
+            raise Exception(f"Unknown binary operator: {instruction.operator}")
+    elif isinstance(instruction, codegen.Idiv):
+        divisor = emit_operand(instruction.divisor)
+        return f"    idivl {divisor}"
+    elif isinstance(instruction, codegen.Cdq):
+        return "    cdq"
     elif isinstance(instruction, codegen.AllocateStack):
         return f"    subq ${instruction.size}, %rsp"
     elif isinstance(instruction, codegen.Ret):
@@ -54,9 +74,9 @@ def emit_function(function: codegen.AsmFunction) -> str:
     return "\n".join(lines)
 
 def emit_program(program: codegen.AsmProgram) -> str:
-    line = []
-    line.append(emit_function(program.functions))
-    return "\n".join(line)
+    lines = []
+    lines.append(emit_function(program.functions))
+    return "\n".join(lines)
 
 def emit(assembly, output_file):
     """    

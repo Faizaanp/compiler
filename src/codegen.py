@@ -47,6 +47,34 @@ class Unary:
     operand: Operand
 
 @dataclass
+class Add:
+    pass
+
+@dataclass
+class Subtract:
+    pass
+
+@dataclass
+class Multiply:
+    pass
+
+BinaryOp = typing.Union[Add, Subtract, Multiply]
+
+@dataclass
+class Binary:
+    operator: BinaryOp
+    src: Operand
+    dest: Operand
+
+@dataclass
+class Idiv:
+    divisor: Operand
+
+@dataclass
+class Cdq:
+    pass
+
+@dataclass
 class AllocateStack:
     size: int
 
@@ -54,7 +82,7 @@ class AllocateStack:
 class Ret:
     pass
 
-instruction = typing.Union[Mov, Ret, Unary, AllocateStack]
+instruction = typing.Union[Mov, Ret, Unary, AllocateStack, Binary, Idiv, Cdq]
 
 @dataclass 
 class AsmFunction:
@@ -81,6 +109,16 @@ def convert_tacky_unary_op(tacky_op: tacky.UnaryOp) -> UnaryOp:
     else:
         raise Exception(f"Unknown tacky unary operator: {tacky_op}")
     
+def convert_tacky_binary_op(tacky_op: tacky.BinaryOp) -> BinaryOp:
+    if isinstance(tacky_op, tacky.Add):
+        return Add()
+    elif isinstance(tacky_op, tacky.Subtract):
+        return Subtract()
+    elif isinstance(tacky_op, tacky.Multiply):
+        return Multiply()
+    else:
+        raise Exception(f"Unknown tacky binary operator: {tacky_op}")
+    
 def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instruction]:
     if isinstance(statement, tacky.Return):
         exp_operand = convert_tacky_operand(statement.exp)
@@ -96,6 +134,31 @@ def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instructi
             Mov(dest=dest_operand, src=src_operand),
             Unary(operator=unary_op, operand=dest_operand)
         ]
+    elif isinstance(statement, tacky.BinaryOperation):
+        left_operand = convert_tacky_operand(statement.left)
+        right_operand = convert_tacky_operand(statement.right)
+        dest_operand = convert_tacky_operand(statement.dest)
+
+        if isinstance(statement.operator, tacky.Divide):
+            return [
+                Mov(dest=Register(name="eax"), src=left_operand),
+                Cdq(),
+                Idiv(divisor=right_operand),
+                Mov(dest=dest_operand, src=Register(name="eax"))
+            ]
+        elif isinstance(statement.operator, tacky.Remainder):
+            return [
+                Mov(dest=Register(name="eax"), src=left_operand),
+                Cdq(),
+                Idiv(divisor=right_operand),
+                Mov(dest=dest_operand, src=Register(name="edx"))
+            ]
+        else:
+            binary_op = convert_tacky_binary_op(statement.operator)
+            return [
+                Mov(dest=dest_operand, src=left_operand),
+                Binary(operator=binary_op, src=right_operand, dest=dest_operand)
+            ]
     else:
         raise Exception(f"Unknown tacky statement type: {statement}")
     
@@ -130,6 +193,13 @@ def replace_pseudo_registers(asm_program: AsmProgram) -> typing.Tuple[AsmProgram
         elif isinstance(instr, Unary):
             new_operand = replace_operand(instr.operand)
             return Unary(operator=instr.operator, operand=new_operand)
+        elif isinstance(instr, Binary):
+            new_src = replace_operand(instr.src)
+            new_dest = replace_operand(instr.dest)
+            return Binary(operator=instr.operator, src=new_src, dest=new_dest)
+        elif isinstance(instr, Idiv):
+            new_divisor = replace_operand(instr.divisor)
+            return Idiv(divisor=new_divisor)
         else:
             return instr
     
@@ -154,6 +224,26 @@ def fix_instructions(program: AsmProgram, stack_size: int) -> AsmProgram:
         if isinstance(instr, Mov) and isinstance(instr.src, StackLocation) and isinstance(instr.dest, StackLocation):
             new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.src))
             new_instructions.append(Mov(dest=instr.dest, src=Register(name="r10d")))
+        elif isinstance(instr, Binary):
+            if isinstance(instr.operator, Multiply):
+                if isinstance(instr.dest, StackLocation):
+                    new_instructions.append(Mov(dest=Register(name="r11d"), src=instr.dest))
+                    new_instructions.append(Binary(operator=instr.operator, src=instr.src, dest=Register(name="r11d")))
+                    new_instructions.append(Mov(dest=instr.dest, src=Register(name="r11d")))
+                else:
+                    new_instructions.append(instr)
+            else:
+                if isinstance(instr.src, StackLocation) and isinstance(instr.dest, StackLocation):
+                    new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.src))
+                    new_instructions.append(Binary(operator=instr.operator, src=Register(name="r10d"), dest=instr.dest))
+                else:
+                    new_instructions.append(instr)
+        elif isinstance(instr, Idiv):
+            if isinstance(instr.divisor, Imm):
+                new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.divisor))
+                new_instructions.append(Idiv(divisor=Register(name="r10d")))
+            else:
+                new_instructions.append(instr)
         else:
             new_instructions.append(instr)
     
