@@ -9,6 +9,7 @@ from lexer import lex
 from parser import parse
 from codegen import generate_assembly
 from emit import emit
+from tacky import emit_tacky
 
 
 def preprocess(source_file, preprocessed_file):
@@ -49,7 +50,8 @@ def main():
     parser.add_argument("--codegen", action="store_true", help="Run through code generation only")
     parser.add_argument("-S", action="store_true", help="Emit assembly file but don't assemble/link")
     parser.add_argument("--debug", action="store_true", help="Enable debug output")
-    
+    parser.add_argument("--tacky", action="store_true", help="Emit Tacky intermediate representation")
+
     args = parser.parse_args()
     
     source_file = args.source_file
@@ -105,6 +107,19 @@ def main():
                 print(pretty_print_ast(ast))
             preprocessed_file.unlink(missing_ok=True)
             return 0
+        
+        if args.tacky:
+            try:
+                tacky_ast = emit_tacky(ast)
+                if args.debug:
+                    from tacky import pretty_print_tacky_ast
+                    print(pretty_print_tacky_ast(tacky_ast))
+                preprocessed_file.unlink(missing_ok=True)
+                return 0
+            except Exception as e:
+                print(f"Tacky emission failed: {e}", file=sys.stderr)
+                preprocessed_file.unlink(missing_ok=True)
+                return 1
         
         # Step 4: Generate assembly
         try:
