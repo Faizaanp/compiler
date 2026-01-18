@@ -6,6 +6,7 @@ import typing
 from dataclasses import dataclass
 from lexer import TokenType
 from parser import program, Function, Return, Constant
+import tacky
 
 @dataclass
 class Imm:
@@ -13,9 +14,17 @@ class Imm:
 
 @dataclass
 class Register:
-    name: str = "eax"
+    name: str 
 
-Operand = typing.Union[Imm, Register]
+@dataclass
+class PseudoRegister:
+    identifier: str
+
+@dataclass 
+class StackLocation:
+    offset: int
+
+Operand = typing.Union[Imm, Register, PseudoRegister, StackLocation]
 
 @dataclass
 class Mov:
@@ -23,10 +32,29 @@ class Mov:
     src: Operand
 
 @dataclass
+class Neg:
+    pass
+
+@dataclass
+class Not:
+    pass
+
+UnaryOp= typing.Union[Neg, Not]
+
+@dataclass
+class Unary:
+    operator: UnaryOp
+    operand: Operand
+
+@dataclass
+class AllocateStack:
+    size: int
+
+@dataclass
 class Ret:
     pass
 
-instruction = typing.Union[Mov, Ret]
+instruction = typing.Union[Mov, Ret, Unary, AllocateStack]
 
 @dataclass 
 class AsmFunction:
@@ -37,6 +65,102 @@ class AsmFunction:
 class AsmProgram:
     functions: AsmFunction
 
+def convert_tacky_operand(tacky_operand: tacky.Val) -> Operand:
+    if isinstance(tacky_operand, tacky.Constant):
+        return Imm(value=tacky_operand.value)
+    elif isinstance(tacky_operand, tacky.Variable):
+        return PseudoRegister(identifier=tacky_operand.name)
+    else:
+        raise Exception(f"Unknown tacky operand type: {tacky_operand}")
+
+def convert_tacky_unary_op(tacky_op: tacky.UnaryOp) -> UnaryOp:
+    if isinstance(tacky_op, tacky.Negate):
+        return Neg()
+    elif isinstance(tacky_op, tacky.Complement):
+        return Not()
+    else:
+        raise Exception(f"Unknown tacky unary operator: {tacky_op}")
+    
+def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instruction]:
+    if isinstance(statement, tacky.Return):
+        exp_operand = convert_tacky_operand(statement.exp)
+        return [
+            Mov(dest=Register(name="eax"), src=exp_operand),
+            Ret()
+        ]
+    elif isinstance(statement, tacky.UnaryOperation):
+        src_operand = convert_tacky_operand(statement.src)
+        dest_operand = convert_tacky_operand(statement.dest)
+        unary_op = convert_tacky_unary_op(statement.operator)
+        return [
+            Mov(dest=dest_operand, src=src_operand),
+            Unary(operator=unary_op, operand=dest_operand)
+        ]
+    else:
+        raise Exception(f"Unknown tacky statement type: {statement}")
+    
+def convert_tacky_function(func_node: tacky.Function) -> AsmFunction:
+    asm_instructions = []
+    for stmt in func_node.body:
+        asm_instructions.extend(convert_tacky_statement(stmt))
+    return AsmFunction(name=func_node.name, instructions=asm_instructions)
+
+def convert_tacky_program(prog_node: tacky.Program) -> AsmProgram:
+    asm_function = convert_tacky_function(prog_node.functions[0])
+    return AsmProgram(functions=asm_function)
+
+def replace_pseudo_registers(asm_program: AsmProgram) -> typing.Tuple[AsmProgram, int]:
+    offset_map: typing.Dict[str, int] = {}
+    current_offset = 0
+
+    def replace_operand(operand: Operand) -> Operand:
+        nonlocal current_offset
+        if isinstance(operand, PseudoRegister):
+            if operand.identifier not in offset_map:
+                current_offset -= 4
+                offset_map[operand.identifier] = current_offset
+            return StackLocation(offset=offset_map[operand.identifier])
+        return operand
+    
+    def replace_in_instruction(instr: instruction) -> instruction:
+        if isinstance(instr, Mov):
+            new_dest = replace_operand(instr.dest)
+            new_src = replace_operand(instr.src)
+            return Mov(dest=new_dest, src=new_src)
+        elif isinstance(instr, Unary):
+            new_operand = replace_operand(instr.operand)
+            return Unary(operator=instr.operator, operand=new_operand)
+        else:
+            return instr
+    
+    new_instructions = []
+    for instr in asm_program.functions.instructions:
+        new_instructions.append(replace_in_instruction(instr))
+    
+    new_function = AsmFunction(name=asm_program.functions.name, instructions=new_instructions)
+    new_program = AsmProgram(functions=new_function)
+
+    stack_size = -current_offset if current_offset < 0 else 0
+    
+    return new_program, stack_size
+
+def fix_instructions(program: AsmProgram, stack_size: int) -> AsmProgram:
+    new_instructions = []
+    
+    if stack_size > 0:
+        new_instructions.append(AllocateStack(size=stack_size))
+    
+    for instr in program.functions.instructions:
+        if isinstance(instr, Mov) and isinstance(instr.src, StackLocation) and isinstance(instr.dest, StackLocation):
+            new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.src))
+            new_instructions.append(Mov(dest=instr.dest, src=Register(name="r10d")))
+        else:
+            new_instructions.append(instr)
+    
+    new_function = AsmFunction(name=program.functions.name, instructions=new_instructions)
+    return AsmProgram(functions=new_function)
+
+#old code, from ast to assembly
 def generate_constant(const_node: Constant) -> Operand:
     return Imm(value=const_node.value)
 
@@ -55,10 +179,10 @@ def generate_program(prog_node: program) -> AsmProgram:
     asm_function = generate_function(prog_node.functions)
     return AsmProgram(functions=asm_function)
 
-def generate_assembly(ast):
+def generate_assembly(tacky_program: tacky.Program) -> AsmProgram:
     """
     Args:
-        ast: Abstract syntax tree from the parser
+        tacky_program: TACKY intermediate representation
         
     Returns:
         Assembly code representation
@@ -66,6 +190,7 @@ def generate_assembly(ast):
     Raises:
         Exception: If code generation fails
     """
-    #rtodo
-    asm_program = generate_program(ast)
+    asm_program = convert_tacky_program(tacky_program)
+    asm_program, stack_size = replace_pseudo_registers(asm_program)
+    asm_program = fix_instructions(asm_program, stack_size)
     return asm_program

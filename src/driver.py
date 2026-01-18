@@ -123,7 +123,8 @@ def main():
         
         # Step 4: Generate assembly
         try:
-            assembly = generate_assembly(ast)
+            tacky_program = emit_tacky(ast)
+            assembly = generate_assembly(tacky_program)
         except Exception as e:
             print(f"Code generation failed: {e}", file=sys.stderr)
             preprocessed_file.unlink(missing_ok=True)
