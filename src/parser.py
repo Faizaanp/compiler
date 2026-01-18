@@ -26,7 +26,35 @@ class UnaryExpression:
     operator: UnaryOp
     operand: 'Expression'
 
-Expression = typing.Union[Constant, UnaryExpression]
+@dataclass
+class Add:
+    pass
+
+@dataclass
+class Subtract:
+    pass
+
+@dataclass
+class Multiply:
+    pass
+
+@dataclass
+class Divide:
+    pass
+
+@dataclass
+class Remainder:
+    pass
+
+BinaryOp = typing.Union[Add, Subtract, Multiply, Divide, Remainder]
+
+@dataclass
+class BinaryExpression:
+    operator: BinaryOp
+    left:  'Expression'
+    right: 'Expression'
+
+Expression = typing.Union[Constant, UnaryExpression, BinaryExpression]
 
 @dataclass
 class Return:
@@ -63,6 +91,14 @@ class parser:
         self.position += 1
         return token
     
+    def precedence(self, token_type: TokenType) -> int:
+        if token_type in [TokenType.ASTERISK, TokenType.SLASH, TokenType.PERCENT]:
+            return 2
+        elif token_type in [TokenType.PLUS, TokenType.MINUS]:
+            return 1
+        else:
+            return 0
+
     def expect_token(self, expected_type: TokenType) -> Token:
         Token = self.current_token()
         if Token is None:
@@ -84,7 +120,7 @@ class parser:
         self.expect_token(TokenType.SEMICOLON)
         return Return(exp=exp)
 
-    def parse_expression(self) -> Expression:
+    def parse_factor(self) -> Expression:
         next_token = self.peek()
         
         if next_token is None:
@@ -94,16 +130,34 @@ class parser:
             return self.parse_constant()
         elif next_token.type in [TokenType.TILDE, TokenType.MINUS]:
             operator = self.parse_unop()
-            inner_exp = self.parse_expression()
+            inner_exp = self.parse_factor()
             return UnaryExpression(operator=operator, operand=inner_exp)
         elif next_token.type == TokenType.OPEN_PARA:
             self.advance()
-            inner_exp = self.parse_expression()
+            inner_exp = self.parse_expression(0)
             self.expect_token(TokenType.CLOSE_PARA)
             return inner_exp
         else:
             raise Exception(f"Expected expression, got {next_token.type}")
     
+    def parse_expression(self, min_precedence: int = 0) -> Expression:
+        left_exp = self.parse_factor()
+        next_token = self.peek()
+
+        while (
+            next_token is not None and 
+            next_token.type in [TokenType.PLUS, TokenType.MINUS, TokenType.ASTERISK, TokenType.SLASH, TokenType.PERCENT] and
+            self.precedence(next_token.type) >= min_precedence
+        ):
+        
+            operator = self.parse_binop()
+            right_exp = self.parse_expression(self.precedence(next_token.type) + 1)
+            left_exp = BinaryExpression(operator=operator, left=left_exp, right=right_exp)
+
+            next_token = self.peek()
+
+        return left_exp
+
     def parse_unop(self) -> UnaryOp:
         token = self.peek()
         
@@ -115,7 +169,28 @@ class parser:
             return Negate()
         else:
             raise Exception(f"Expected unary operator, got {token.type}")
-    
+        
+    def parse_binop(self) -> BinaryOp:
+        token = self.peek()
+        
+        if token.type == TokenType.PLUS:
+            self.advance()
+            return Add()
+        elif token.type == TokenType.MINUS:
+            self.advance()
+            return Subtract()
+        elif token.type == TokenType.ASTERISK:
+            self.advance()
+            return Multiply()
+        elif token.type == TokenType.SLASH:
+            self.advance()
+            return Divide()
+        elif token.type == TokenType.PERCENT:
+            self.advance()
+            return Remainder()
+        else:
+            raise Exception(f"Expected binary operator, got {token.type}")
+
     def parse_constant(self) -> Constant:
         const_token = self.expect_token(TokenType.CONSTANT)
         return Constant(value=int(const_token.value))
@@ -151,6 +226,22 @@ def pretty_print_ast(node, indent: int =0):
     elif isinstance(node, UnaryExpression):
         op_name = "Complement" if isinstance(node.operator, Complement) else "Negate"
         return f"{prefix}Unary ({op_name}):\n{pretty_print_ast(node.operand, indent + 2)}"
+    elif isinstance(node, BinaryExpression):
+        if isinstance(node.operator, Add):
+            op_name = "Add"
+        elif isinstance(node.operator, Subtract):
+            op_name = "Subtract"
+        elif isinstance(node.operator, Multiply):
+            op_name = "Multiply"
+        elif isinstance(node.operator, Divide):
+            op_name = "Divide"
+        elif isinstance(node.operator, Remainder):
+            op_name = "Remainder"
+        else:
+            op_name = "UnknownOp"
+        return (f"{prefix}Binary ({op_name}):\n"
+                f"{pretty_print_ast(node.left, indent + 2)}\n" 
+                f"{pretty_print_ast(node.right, indent + 2)}")
     return f"{prefix}{node}"
 
 def parse(tokens):

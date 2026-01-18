@@ -24,8 +24,12 @@ class TokenType(Enum):
     SEMICOLON = auto()
 
     TILDE = auto()
-    MINUS = auto()
     DECREMENT = auto()
+    MINUS = auto()
+    PLUS = auto()
+    ASTERISK = auto()
+    SLASH = auto()
+    PERCENT = auto()
 
     EOF = auto()
 
@@ -52,6 +56,10 @@ class Lexer:
         (r'--', 'DECREMENT'),
         (r'-', 'MINUS'),
         (r'~', 'TILDE'),
+        (r'\+', 'PLUS'),
+        (r'\*', 'ASTERISK'),
+        (r'/', 'SLASH'),
+        (r'%', 'PERCENT'),
         (r'[a-zA-Z_]\w*', 'IDENTIFIER_OR_KEYWORD'),
         (r'[0-9]+', 'CONSTANT'),
         (r'\(', 'OPEN_PAREN'),
@@ -112,6 +120,10 @@ class Lexer:
                         'TILDE': TokenType.TILDE,
                         'MINUS': TokenType.MINUS,
                         'DECREMENT': TokenType.DECREMENT,
+                        'PLUS': TokenType.PLUS,
+                        'ASTERISK': TokenType.ASTERISK,
+                        'SLASH': TokenType.SLASH,
+                        'PERCENT': TokenType.PERCENT,
                     }
                     return Token(token_type_map[Token_type])
         return None
