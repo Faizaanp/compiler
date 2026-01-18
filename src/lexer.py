@@ -23,6 +23,10 @@ class TokenType(Enum):
     CLOSE_BRACE = auto()
     SEMICOLON = auto()
 
+    TILDE = auto()
+    MINUS = auto()
+    DECREMENT = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -45,6 +49,9 @@ class Lexer:
     }
 
     TOKEN_PATTERNS = [
+        (r'--', 'DECREMENT'),
+        (r'-', 'MINUS'),
+        (r'~', 'TILDE'),
         (r'[a-zA-Z_]\w*', 'IDENTIFIER_OR_KEYWORD'),
         (r'[0-9]+', 'CONSTANT'),
         (r'\(', 'OPEN_PAREN'),
@@ -102,6 +109,9 @@ class Lexer:
                         'OPEN_BRACE': TokenType.OPEN_BRACE,
                         'CLOSE_BRACE': TokenType.CLOSE_BRACE,
                         'SEMICOLON': TokenType.SEMICOLON,
+                        'TILDE': TokenType.TILDE,
+                        'MINUS': TokenType.MINUS,
+                        'DECREMENT': TokenType.DECREMENT,
                     }
                     return Token(token_type_map[Token_type])
         return None
