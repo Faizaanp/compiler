@@ -6,14 +6,6 @@ from dataclasses import dataclass
 import typing
 import parser
 
-temp_var_counter = 0
-
-def make_new_temp_var() -> str:
-    global temp_var_counter
-    name = f"t{temp_var_counter}"
-    temp_var_counter += 1
-    return name
-
 @dataclass
 class Constant:
     value: int
@@ -35,16 +27,45 @@ class Complement:
 UnaryOp = typing.Union[Negate, Complement]
 
 @dataclass
-class Return:
-    exp: Val
-
-@dataclass
 class UnaryOperation:
     operator: UnaryOp
     src: Val
     dest: Val
 
-Statement = typing.Union[Return, UnaryOperation]
+@dataclass
+class Add:
+    pass 
+
+@dataclass
+class Subtract:
+    pass
+
+@dataclass
+class Multiply:
+    pass
+
+@dataclass
+class Divide:
+    pass
+
+@dataclass
+class Remainder:
+    pass
+
+BinaryOp = typing.Union[Add, Subtract, Multiply, Divide, Remainder]
+
+@dataclass
+class BinaryOperation:
+    operator: BinaryOp
+    left: Val
+    right: Val
+    dest: Val
+
+@dataclass
+class Return:
+    exp: Val
+
+Statement = typing.Union[Return, UnaryOperation, BinaryOperation]
 
 @dataclass
 class Function:
@@ -55,11 +76,38 @@ class Function:
 class Program:
     functions: typing.List[Function]
 
+temp_var_counter = 0
+
+def make_new_temp_var() -> str:
+    global temp_var_counter
+    name = f"t{temp_var_counter}"
+    temp_var_counter += 1
+    return name
+
+def convert_binary_operator(op) -> BinaryOp:
+    from parser import Add as ParserAdd, Subtract as ParserSubtract
+    from parser import Multiply as ParserMultiply, Divide as ParserDivide
+    from parser import Remainder as ParserRemainder
+    
+    if isinstance(op, ParserAdd):
+        return Add()
+    elif isinstance(op, ParserSubtract):
+        return Subtract()
+    elif isinstance(op, ParserMultiply):
+        return Multiply()
+    elif isinstance(op, ParserDivide):
+        return Divide()
+    elif isinstance(op, ParserRemainder):
+        return Remainder()
+    else:
+        raise ValueError(f"Unknown binary operator: {op}")
+
 def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
     
     from parser import Constant as ASTConstant, UnaryExpression as ASTUnary
     from parser import Complement as ParserComplement, Negate as ParserNegate
-    
+    from parser import BinaryExpression as ASTBinary
+
     if isinstance(exp, ASTConstant):
         return Constant(value=exp.value)
     
@@ -78,6 +126,14 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
         statements.append(UnaryOperation(operator=tacky_op, src=src, dest=dst))
         return dst
     
+    elif isinstance(exp, ASTBinary):
+        left = emit_tacky_exp(exp.left, statements)
+        right = emit_tacky_exp(exp.right, statements)
+        dst_name = make_new_temp_var()
+        dst = Variable(name=dst_name)
+        tacky_op = convert_binary_operator(exp.operator)
+        statements.append(BinaryOperation(operator=tacky_op, left=left, right=right, dest=dst))
+        return dst
     else:
         raise ValueError(f"Unknown expression type: {type(exp)}")
     
@@ -116,6 +172,23 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
         return f"{prefix}Constant: {node.value}"
     elif isinstance(node, Variable):
         return f"{prefix}Variable: {node.name}"
+    elif isinstance(node, BinaryOperation):
+        if isinstance(node.operator, Add):
+            op_name = "Add"
+        elif isinstance(node.operator, Subtract):
+            op_name = "Subtract"
+        elif isinstance(node.operator, Multiply):
+            op_name = "Multiply"
+        elif isinstance(node.operator, Divide):
+            op_name = "Divide"
+        elif isinstance(node.operator, Remainder):
+            op_name = "Remainder"
+        else:
+            op_name = "UnknownOp"
+        return (f"{prefix}BinaryOperation ({op_name}):\n"
+                f"{pretty_print_tacky_ast(node.left, indent + 2)} , "
+                f"{pretty_print_tacky_ast(node.right, indent + 2)} -> "
+                f"{pretty_print_tacky_ast(node.dest, indent + 2)}")
     return f"{prefix}{node}"
 
 def emit_tacky(ast):
