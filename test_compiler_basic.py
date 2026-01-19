@@ -29,10 +29,10 @@ class CompilerTester:
             ("valid_compact.c", 2, "Valid compact"),
             
             # --- Unary Operators ---
-            ("unary_negate.c", 4294967294, "Unary negation (-2)"),
-            ("unary_complement.c", 4294967290, "Bitwise complement (~5)"),
+            ("unary_negate.c", 254, "Unary negation (-2)"),
+            ("unary_complement.c", 250, "Bitwise complement (~5)"),
             ("unary_nested.c", 3, "Nested unary operators"),
-            ("unary_parens.c", 4294967294, "Unary with parentheses"),
+            ("unary_parens.c", 254, "Unary with parentheses"),
             ("logical_not_test.c", 0, "Logical NOT operator"),
             
             # --- Binary Arithmetic Operators ---
