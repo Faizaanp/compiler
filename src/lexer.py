@@ -38,6 +38,10 @@ class TokenType(Enum):
     LSHIFT = auto()
     RSHIFT = auto()
 
+    LOGICAL_AND = auto()
+    LOGICAL_OR = auto()
+    EXCLAMATION = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -60,6 +64,8 @@ class Lexer:
     }
 
     TOKEN_PATTERNS = [
+        (r'&&', 'LOGICAL_AND'),
+        (r'\|\|', 'LOGICAL_OR'),
         (r'<<', 'LSHIFT'),
         (r'>>', 'RSHIFT'),
         (r'--', 'DECREMENT'),
@@ -69,6 +75,7 @@ class Lexer:
         (r'\*', 'ASTERISK'),
         (r'/', 'SLASH'),
         (r'%', 'PERCENT'),
+        (r'!', 'EXCLAMATION'),
         (r'&', 'AMPERSAND'),
         (r'\^', 'CARET'),
         (r'\|', 'PIPE'),
@@ -141,6 +148,9 @@ class Lexer:
                         'PIPE': TokenType.PIPE,
                         'LSHIFT': TokenType.LSHIFT,
                         'RSHIFT': TokenType.RSHIFT,
+                        'LOGICAL_AND': TokenType.LOGICAL_AND,
+                        'LOGICAL_OR': TokenType.LOGICAL_OR,
+                        'EXCLAMATION': TokenType.EXCLAMATION,
                     }
                     return Token(token_type_map[Token_type])
         return None
