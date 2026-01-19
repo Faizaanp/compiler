@@ -58,7 +58,31 @@ class Subtract:
 class Multiply:
     pass
 
-BinaryOp = typing.Union[Add, Subtract, Multiply]
+@dataclass
+class BitwiseAnd:
+    pass
+
+@dataclass
+class BitwiseOr:
+    pass
+
+@dataclass
+class BitwiseXor:
+    pass
+
+@dataclass
+class LeftShift:
+    pass
+
+@dataclass
+class RightShift:
+    pass
+
+BinaryOp = typing.Union[
+    Add, Subtract, Multiply,
+    BitwiseAnd, BitwiseOr, BitwiseXor,
+    LeftShift, RightShift
+]
 
 @dataclass
 class Binary:
@@ -116,6 +140,16 @@ def convert_tacky_binary_op(tacky_op: tacky.BinaryOp) -> BinaryOp:
         return Subtract()
     elif isinstance(tacky_op, tacky.Multiply):
         return Multiply()
+    elif isinstance(tacky_op, tacky.BitwiseAnd):
+        return BitwiseAnd()
+    elif isinstance(tacky_op, tacky.BitwiseOr):
+        return BitwiseOr()
+    elif isinstance(tacky_op, tacky.BitwiseXor):
+        return BitwiseXor()
+    elif isinstance(tacky_op, tacky.LeftShift):
+        return LeftShift()
+    elif isinstance(tacky_op, tacky.RightShift):
+        return RightShift()
     else:
         raise Exception(f"Unknown tacky binary operator: {tacky_op}")
     

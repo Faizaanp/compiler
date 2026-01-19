@@ -46,7 +46,33 @@ class Divide:
 class Remainder:
     pass
 
-BinaryOp = typing.Union[Add, Subtract, Multiply, Divide, Remainder]
+@dataclass
+class BitwiseAnd:
+    pass
+
+@dataclass
+class BitwiseOr:
+    pass
+
+@dataclass
+class BitwiseXor:
+    pass
+
+@dataclass
+class LeftShift:
+    pass
+
+@dataclass
+class RightShift:
+    pass
+
+BinaryOp = typing.Union[
+    Add, Subtract, 
+    Multiply, Divide, 
+    Remainder, BitwiseAnd, 
+    BitwiseOr, BitwiseXor, 
+    LeftShift, RightShift
+]
 
 @dataclass
 class BinaryExpression:
@@ -93,9 +119,17 @@ class parser:
     
     def precedence(self, token_type: TokenType) -> int:
         if token_type in [TokenType.ASTERISK, TokenType.SLASH, TokenType.PERCENT]:
-            return 2
+            return 50
         elif token_type in [TokenType.PLUS, TokenType.MINUS]:
-            return 1
+            return 45
+        elif token_type in [TokenType.LSHIFT, TokenType.RSHIFT]:
+            return 40
+        elif token_type == TokenType.AMPERSAND:
+            return 35
+        elif token_type == TokenType.CARET:
+            return 33
+        elif token_type == TokenType.PIPE:
+            return 31
         else:
             return 0
 
@@ -146,8 +180,13 @@ class parser:
 
         while (
             next_token is not None and 
-            next_token.type in [TokenType.PLUS, TokenType.MINUS, TokenType.ASTERISK, TokenType.SLASH, TokenType.PERCENT] and
-            self.precedence(next_token.type) >= min_precedence
+            next_token.type in [
+                TokenType.PLUS, TokenType.MINUS, 
+                TokenType.ASTERISK, TokenType.SLASH, 
+                TokenType.PERCENT, TokenType.AMPERSAND,
+                TokenType.CARET, TokenType.PIPE,
+                TokenType.LSHIFT, TokenType.RSHIFT
+                ] and self.precedence(next_token.type) >= min_precedence
         ):
         
             operator = self.parse_binop()
@@ -188,6 +227,21 @@ class parser:
         elif token.type == TokenType.PERCENT:
             self.advance()
             return Remainder()
+        elif token.type == TokenType.AMPERSAND:
+            self.advance()
+            return BitwiseAnd()
+        elif token.type == TokenType.PIPE:
+            self.advance()
+            return BitwiseOr()
+        elif token.type == TokenType.CARET:
+            self.advance()
+            return BitwiseXor()
+        elif token.type == TokenType.LSHIFT:
+            self.advance()
+            return LeftShift()
+        elif token.type == TokenType.RSHIFT:
+            self.advance()
+            return RightShift()
         else:
             raise Exception(f"Expected binary operator, got {token.type}")
 
@@ -237,6 +291,16 @@ def pretty_print_ast(node, indent: int =0):
             op_name = "Divide"
         elif isinstance(node.operator, Remainder):
             op_name = "Remainder"
+        elif isinstance(node.operator, BitwiseAnd):
+            op_name = "BitwiseAnd"
+        elif isinstance(node.operator, BitwiseOr):
+            op_name = "BitwiseOr"
+        elif isinstance(node.operator, BitwiseXor):
+            op_name = "BitwiseXor"
+        elif isinstance(node.operator, LeftShift):
+            op_name = "LeftShift"
+        elif isinstance(node.operator, RightShift):
+            op_name = "RightShift"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}Binary ({op_name}):\n"
