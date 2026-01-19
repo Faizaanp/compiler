@@ -78,6 +78,30 @@ class LogicalAnd:
 class LogicalOr:
     pass   
 
+@dataclass
+class Equal:
+    pass
+
+@dataclass
+class NotEqual:
+    pass
+
+@dataclass
+class LessThan:
+    pass
+
+@dataclass
+class LessOrEqual:
+    pass
+
+@dataclass
+class GreaterThan:
+    pass
+
+@dataclass
+class GreaterOrEqual:
+    pass
+
 BinaryOp = typing.Union[
     Add, Subtract, 
     Multiply, Divide, 
@@ -85,6 +109,9 @@ BinaryOp = typing.Union[
     BitwiseOr, BitwiseXor, 
     LeftShift, RightShift,
     LogicalAnd, LogicalOr,
+    Equal, NotEqual,
+    LessThan, LessOrEqual,
+    GreaterThan, GreaterOrEqual
 ]
 
 @dataclass
@@ -137,6 +164,10 @@ class parser:
             return 45
         elif token_type in [TokenType.LSHIFT, TokenType.RSHIFT]:
             return 40
+        elif token_type in [TokenType.LESS_EQUAL, TokenType.GREATER_EQUAL, TokenType.LESS_THAN, TokenType.GREATER_THAN]:
+            return 38
+        elif token_type in [TokenType.EQUALS_TO, TokenType.NOT_EQUALS]:
+            return 36
         elif token_type == TokenType.AMPERSAND:
             return 35
         elif token_type == TokenType.CARET:
@@ -203,7 +234,10 @@ class parser:
                 TokenType.PERCENT, TokenType.AMPERSAND,
                 TokenType.CARET, TokenType.PIPE,
                 TokenType.LSHIFT, TokenType.RSHIFT,
-                TokenType.LOGICAL_AND, TokenType.LOGICAL_OR
+                TokenType.LOGICAL_AND, TokenType.LOGICAL_OR,
+                TokenType.EQUALS_TO, TokenType.NOT_EQUALS,
+                TokenType.LESS_THAN, TokenType.GREATER_THAN,
+                TokenType.LESS_EQUAL, TokenType.GREATER_EQUAL
                 ] and self.precedence(next_token.type) >= min_precedence
         ):
         
@@ -269,6 +303,25 @@ class parser:
         elif token.type == TokenType.LOGICAL_OR:
             self.advance()
             return LogicalOr()
+        elif token.type == TokenType.EQUALS_TO:
+            self.advance()
+            return Equal()
+        elif token.type == TokenType.NOT_EQUALS:
+            self.advance()
+            return NotEqual()
+        elif token.type == TokenType.LESS_THAN:
+            self.advance()
+            return LessThan()
+        elif token.type == TokenType.GREATER_THAN:
+            self.advance()
+            return GreaterThan()
+        elif token.type == TokenType.LESS_EQUAL:
+            self.advance()
+            return LessOrEqual()
+        elif token.type == TokenType.GREATER_EQUAL:
+            self.advance()
+            return GreaterOrEqual()
+        
         else:
             raise Exception(f"Expected binary operator, got {token.type}")
 
@@ -337,6 +390,18 @@ def pretty_print_ast(node, indent: int =0):
             op_name = "LogicalAnd"
         elif isinstance(node.operator, LogicalOr):
             op_name = "LogicalOr"
+        elif isinstance(node.operator, Equal):
+            op_name = "Equal"
+        elif isinstance(node.operator, NotEqual):
+            op_name = "NotEqual"
+        elif isinstance(node.operator, LessThan):
+            op_name = "LessThan"
+        elif isinstance(node.operator, GreaterThan):
+            op_name = "GreaterThan"
+        elif isinstance(node.operator, LessOrEqual):
+            op_name = "LessOrEqual"
+        elif isinstance(node.operator, GreaterOrEqual):
+            op_name = "GreaterOrEqual"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}Binary ({op_name}):\n"
