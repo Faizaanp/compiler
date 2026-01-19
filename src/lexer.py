@@ -32,6 +32,12 @@ class TokenType(Enum):
     SLASH = auto()
     PERCENT = auto()
 
+    AMPERSAND = auto()
+    CARET = auto() # ^
+    PIPE = auto() # |
+    LSHIFT = auto()
+    RSHIFT = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -54,6 +60,8 @@ class Lexer:
     }
 
     TOKEN_PATTERNS = [
+        (r'<<', 'LSHIFT'),
+        (r'>>', 'RSHIFT'),
         (r'--', 'DECREMENT'),
         (r'-', 'MINUS'),
         (r'~', 'TILDE'),
@@ -61,6 +69,9 @@ class Lexer:
         (r'\*', 'ASTERISK'),
         (r'/', 'SLASH'),
         (r'%', 'PERCENT'),
+        (r'&', 'AMPERSAND'),
+        (r'\^', 'CARET'),
+        (r'\|', 'PIPE'),
         (r'[a-zA-Z_]\w*', 'IDENTIFIER_OR_KEYWORD'),
         (r'[0-9]+', 'CONSTANT'),
         (r'\(', 'OPEN_PAREN'),
@@ -125,6 +136,11 @@ class Lexer:
                         'ASTERISK': TokenType.ASTERISK,
                         'SLASH': TokenType.SLASH,
                         'PERCENT': TokenType.PERCENT,
+                        'AMPERSAND': TokenType.AMPERSAND,
+                        'CARET': TokenType.CARET,
+                        'PIPE': TokenType.PIPE,
+                        'LSHIFT': TokenType.LSHIFT,
+                        'RSHIFT': TokenType.RSHIFT,
                     }
                     return Token(token_type_map[Token_type])
         return None

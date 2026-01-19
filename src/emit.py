@@ -46,6 +46,16 @@ def emit_instruction(instruction: codegen.instruction) -> str:
             return f"    subl {src}, {dest}"
         elif isinstance(instruction.operator, codegen.Multiply):
             return f"    imull {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.BitwiseAnd):
+            return f"    andl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.BitwiseOr):
+            return f"    orl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.BitwiseXor):
+            return f"    xorl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.LeftShift):
+            return f"    sall {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.RightShift):
+            return f"    sarl {src}, {dest}"
         else:
             raise Exception(f"Unknown binary operator: {instruction.operator}")
     elif isinstance(instruction, codegen.Idiv):

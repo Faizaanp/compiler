@@ -52,7 +52,32 @@ class Divide:
 class Remainder:
     pass
 
-BinaryOp = typing.Union[Add, Subtract, Multiply, Divide, Remainder]
+
+@dataclass
+class BitwiseAnd:
+    pass
+
+@dataclass
+class BitwiseOr:
+    pass
+
+@dataclass
+class BitwiseXor:
+    pass
+
+@dataclass
+class LeftShift:
+    pass
+
+@dataclass
+class RightShift:
+    pass
+
+BinaryOp = typing.Union[
+    Add, Subtract, Multiply, Divide, Remainder,
+    BitwiseAnd, BitwiseOr, BitwiseXor,
+    LeftShift, RightShift
+]
 
 @dataclass
 class BinaryOperation:
@@ -88,7 +113,13 @@ def convert_binary_operator(op) -> BinaryOp:
     from parser import Add as ParserAdd, Subtract as ParserSubtract
     from parser import Multiply as ParserMultiply, Divide as ParserDivide
     from parser import Remainder as ParserRemainder
-    
+    from parser import BitwiseAnd as ParserBitwiseAnd
+    from parser import BitwiseOr as ParserBitwiseOr
+    from parser import BitwiseXor as ParserBitwiseXor
+    from parser import LeftShift as ParserLeftShift
+    from parser import RightShift as ParserRightShift
+
+
     if isinstance(op, ParserAdd):
         return Add()
     elif isinstance(op, ParserSubtract):
@@ -99,6 +130,16 @@ def convert_binary_operator(op) -> BinaryOp:
         return Divide()
     elif isinstance(op, ParserRemainder):
         return Remainder()
+    elif isinstance(op, ParserBitwiseAnd):
+        return BitwiseAnd()
+    elif isinstance(op, ParserBitwiseOr):
+        return BitwiseOr()
+    elif isinstance(op, ParserBitwiseXor):
+        return BitwiseXor()
+    elif isinstance(op, ParserLeftShift):
+        return LeftShift()
+    elif isinstance(op, ParserRightShift):
+        return RightShift()
     else:
         raise ValueError(f"Unknown binary operator: {op}")
 
@@ -183,6 +224,16 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
             op_name = "Divide"
         elif isinstance(node.operator, Remainder):
             op_name = "Remainder"
+        elif isinstance(node.operator, BitwiseAnd):
+            op_name = "BitwiseAnd"
+        elif isinstance(node.operator, BitwiseOr):
+            op_name = "BitwiseOr"
+        elif isinstance(node.operator, BitwiseXor):
+            op_name = "BitwiseXor"
+        elif isinstance(node.operator, LeftShift):
+            op_name = "LeftShift"
+        elif isinstance(node.operator, RightShift):
+            op_name = "RightShift"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}BinaryOperation ({op_name}):\n"
