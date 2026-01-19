@@ -19,7 +19,7 @@ dist/
 *.out
 a.out
 
-# Test outputs
+# Test outputs (keep .c files, ignore generated files)
 examples/*.i
 examples/*.s
 examples/*.exe
@@ -38,7 +38,4 @@ Thumbs.db
 
 #test suite
 writing-a-c-compiler-tests/
-
-#example folder
-examples/
 
