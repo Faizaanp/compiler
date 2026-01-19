@@ -35,6 +35,9 @@ def emit_instruction(instruction: codegen.instruction) -> str:
             return f"    negl {operand}"
         elif isinstance(instruction.operator, codegen.Not):
             return f"    notl {operand}"
+        elif isinstance(instruction.operator, codegen.LogicalNot):
+            # Load operand into eax, test, setz into al, movzbl to zero extend into destination
+            return f"    movl {operand}, %eax\n    testl %eax, %eax\n    setz %al\n    movzbl %al, %eax\n    movl %eax, {operand}"
         else:
             raise Exception(f"Unknown unary operator: {instruction.operator}")
     elif isinstance(instruction, codegen.Binary):
@@ -56,6 +59,10 @@ def emit_instruction(instruction: codegen.instruction) -> str:
             return f"    sall {src}, {dest}"
         elif isinstance(instruction.operator, codegen.RightShift):
             return f"    sarl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.LogicalAnd):
+            return f"    andl {src}, {dest}"
+        elif isinstance(instruction.operator, codegen.LogicalOr):
+            return f"    orl {src}, {dest}"
         else:
             raise Exception(f"Unknown binary operator: {instruction.operator}")
     elif isinstance(instruction, codegen.Idiv):

@@ -24,7 +24,11 @@ class Negate:
 class Complement:
     pass
 
-UnaryOp = typing.Union[Negate, Complement]
+@dataclass
+class Exclamation:
+    pass
+
+UnaryOp = typing.Union[Negate, Complement, Exclamation]
 
 @dataclass
 class UnaryOperation:
@@ -52,7 +56,6 @@ class Divide:
 class Remainder:
     pass
 
-
 @dataclass
 class BitwiseAnd:
     pass
@@ -73,10 +76,19 @@ class LeftShift:
 class RightShift:
     pass
 
+@dataclass
+class LogicalAnd:
+    pass
+
+@dataclass
+class LogicalOr:
+    pass   
+
 BinaryOp = typing.Union[
     Add, Subtract, Multiply, Divide, Remainder,
     BitwiseAnd, BitwiseOr, BitwiseXor,
-    LeftShift, RightShift
+    LeftShift, RightShift,
+    LogicalAnd, LogicalOr
 ]
 
 @dataclass
@@ -118,7 +130,8 @@ def convert_binary_operator(op) -> BinaryOp:
     from parser import BitwiseXor as ParserBitwiseXor
     from parser import LeftShift as ParserLeftShift
     from parser import RightShift as ParserRightShift
-
+    from parser import LogicalAnd as ParserLogicalAnd
+    from parser import LogicalOr as ParserLogicalOr
 
     if isinstance(op, ParserAdd):
         return Add()
@@ -140,6 +153,10 @@ def convert_binary_operator(op) -> BinaryOp:
         return LeftShift()
     elif isinstance(op, ParserRightShift):
         return RightShift()
+    elif isinstance(op, ParserLogicalAnd):
+        return LogicalAnd()
+    elif isinstance(op, ParserLogicalOr):
+        return LogicalOr()
     else:
         raise ValueError(f"Unknown binary operator: {op}")
 
@@ -148,6 +165,7 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
     from parser import Constant as ASTConstant, UnaryExpression as ASTUnary
     from parser import Complement as ParserComplement, Negate as ParserNegate
     from parser import BinaryExpression as ASTBinary
+    from parser import Exclamation as ParserExclamation
 
     if isinstance(exp, ASTConstant):
         return Constant(value=exp.value)
@@ -161,6 +179,8 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
             tacky_op = Complement()
         elif isinstance(exp.operator, ParserNegate):
             tacky_op = Negate()
+        elif isinstance(exp.operator, ParserExclamation):
+            tacky_op = Exclamation()
         else:
             raise ValueError(f"Unknown operator: {exp.operator}")
         
@@ -205,7 +225,14 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
     elif isinstance(node, Return):
         return f"{prefix}Return: {pretty_print_tacky_ast(node.exp, indent + 2)}"
     elif isinstance(node, UnaryOperation):
-        op_name = "Complement" if isinstance(node.operator, Complement) else "Negate"
+        if isinstance(node.operator, Complement):
+            op_name = "Complement"
+        elif isinstance(node.operator, Negate):
+            op_name = "Negate"
+        elif isinstance(node.operator, Exclamation):
+            op_name = "Exclamation"
+        else:
+            op_name = "UnknownOp"
         return (f"{prefix}UnaryOperation ({op_name}):\n"
                 f"{pretty_print_tacky_ast(node.src, indent + 2)} -> "
                 f"{pretty_print_tacky_ast(node.dest, indent + 2)}")
@@ -234,6 +261,10 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
             op_name = "LeftShift"
         elif isinstance(node.operator, RightShift):
             op_name = "RightShift"
+        elif isinstance(node.operator, LogicalAnd):
+            op_name = "LogicalAnd" 
+        elif isinstance(node.operator, LogicalOr):
+            op_name = "LogicalOr"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}BinaryOperation ({op_name}):\n"

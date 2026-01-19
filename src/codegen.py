@@ -39,7 +39,11 @@ class Neg:
 class Not:
     pass
 
-UnaryOp= typing.Union[Neg, Not]
+@dataclass
+class LogicalNot:
+    pass
+
+UnaryOp= typing.Union[Neg, Not, LogicalNot]
 
 @dataclass
 class Unary:
@@ -78,10 +82,19 @@ class LeftShift:
 class RightShift:
     pass
 
+@dataclass
+class LogicalAnd:
+    pass
+
+@dataclass
+class LogicalOr:
+    pass
+
 BinaryOp = typing.Union[
     Add, Subtract, Multiply,
     BitwiseAnd, BitwiseOr, BitwiseXor,
-    LeftShift, RightShift
+    LeftShift, RightShift,
+    LogicalAnd, LogicalOr
 ]
 
 @dataclass
@@ -130,6 +143,8 @@ def convert_tacky_unary_op(tacky_op: tacky.UnaryOp) -> UnaryOp:
         return Neg()
     elif isinstance(tacky_op, tacky.Complement):
         return Not()
+    elif isinstance(tacky_op, tacky.Exclamation):
+        return LogicalNot()
     else:
         raise Exception(f"Unknown tacky unary operator: {tacky_op}")
     
@@ -150,6 +165,10 @@ def convert_tacky_binary_op(tacky_op: tacky.BinaryOp) -> BinaryOp:
         return LeftShift()
     elif isinstance(tacky_op, tacky.RightShift):
         return RightShift()
+    elif isinstance(tacky_op, tacky.LogicalAnd):
+        return LogicalAnd()
+    elif isinstance(tacky_op, tacky.LogicalOr):
+        return LogicalOr()
     else:
         raise Exception(f"Unknown tacky binary operator: {tacky_op}")
     
