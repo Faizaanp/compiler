@@ -84,11 +84,38 @@ class LogicalAnd:
 class LogicalOr:
     pass   
 
+@dataclass
+class Equal:
+    pass
+
+@dataclass
+class NotEqual:
+    pass
+
+@dataclass
+class LessThan:
+    pass
+
+@dataclass
+class LessOrEqual:
+    pass
+
+@dataclass
+class GreaterThan:
+    pass
+
+@dataclass
+class GreaterOrEqual:
+    pass
+
 BinaryOp = typing.Union[
     Add, Subtract, Multiply, Divide, Remainder,
     BitwiseAnd, BitwiseOr, BitwiseXor,
     LeftShift, RightShift,
-    LogicalAnd, LogicalOr
+    LogicalAnd, LogicalOr,
+    Equal, NotEqual,
+    LessThan, LessOrEqual,
+    GreaterThan, GreaterOrEqual
 ]
 
 @dataclass
@@ -132,7 +159,13 @@ def convert_binary_operator(op) -> BinaryOp:
     from parser import RightShift as ParserRightShift
     from parser import LogicalAnd as ParserLogicalAnd
     from parser import LogicalOr as ParserLogicalOr
-
+    from parser import Equal as ParserEqual
+    from parser import NotEqual as ParserNotEqual
+    from parser import LessThan as ParserLessThan
+    from parser import LessOrEqual as ParserLessOrEqual
+    from parser import GreaterThan as ParserGreaterThan
+    from parser import GreaterOrEqual as ParserGreaterOrEqual
+    
     if isinstance(op, ParserAdd):
         return Add()
     elif isinstance(op, ParserSubtract):
@@ -157,6 +190,18 @@ def convert_binary_operator(op) -> BinaryOp:
         return LogicalAnd()
     elif isinstance(op, ParserLogicalOr):
         return LogicalOr()
+    elif isinstance(op, ParserEqual):
+        return Equal()
+    elif isinstance(op, ParserNotEqual):
+        return NotEqual()
+    elif isinstance(op, ParserLessThan):
+        return LessThan()
+    elif isinstance(op, ParserLessOrEqual):
+        return LessOrEqual()
+    elif isinstance(op, ParserGreaterThan):
+        return GreaterThan()
+    elif isinstance(op, ParserGreaterOrEqual):
+        return GreaterOrEqual()
     else:
         raise ValueError(f"Unknown binary operator: {op}")
 
@@ -265,6 +310,18 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
             op_name = "LogicalAnd" 
         elif isinstance(node.operator, LogicalOr):
             op_name = "LogicalOr"
+        elif isinstance(node.operator, Equal):
+            op_name = "Equal"
+        elif isinstance(node.operator, NotEqual):
+            op_name = "NotEqual"
+        elif isinstance(node.operator, LessThan):
+            op_name = "LessThan"
+        elif isinstance(node.operator, LessOrEqual):
+            op_name = "LessOrEqual"
+        elif isinstance(node.operator, GreaterThan):
+            op_name = "GreaterThan"
+        elif isinstance(node.operator, GreaterOrEqual):
+            op_name = "GreaterOrEqual"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}BinaryOperation ({op_name}):\n"

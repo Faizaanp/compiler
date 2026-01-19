@@ -42,6 +42,13 @@ class TokenType(Enum):
     LOGICAL_OR = auto()
     EXCLAMATION = auto()
 
+    EQUALS_TO = auto()
+    NOT_EQUALS = auto()
+    LESS_THAN = auto()
+    GREATER_THAN = auto()
+    LESS_EQUAL = auto()
+    GREATER_EQUAL = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -68,6 +75,12 @@ class Lexer:
         (r'\|\|', 'LOGICAL_OR'),
         (r'<<', 'LSHIFT'),
         (r'>>', 'RSHIFT'),
+        (r'==', 'EQUALS_TO'),
+        (r'!=', 'NOT_EQUALS'),
+        (r'<=', 'LESS_EQUAL'),
+        (r'>=', 'GREATER_EQUAL'),
+        (r'<', 'LESS_THAN'),
+        (r'>', 'GREATER_THAN'),
         (r'--', 'DECREMENT'),
         (r'-', 'MINUS'),
         (r'~', 'TILDE'),
@@ -151,6 +164,12 @@ class Lexer:
                         'LOGICAL_AND': TokenType.LOGICAL_AND,
                         'LOGICAL_OR': TokenType.LOGICAL_OR,
                         'EXCLAMATION': TokenType.EXCLAMATION,
+                        'EQUALS_TO': TokenType.EQUALS_TO,
+                        'NOT_EQUALS': TokenType.NOT_EQUALS,
+                        'LESS_THAN': TokenType.LESS_THAN,
+                        'GREATER_THAN': TokenType.GREATER_THAN,
+                        'LESS_EQUAL': TokenType.LESS_EQUAL,
+                        'GREATER_EQUAL': TokenType.GREATER_EQUAL,
                     }
                     return Token(token_type_map[Token_type])
         return None

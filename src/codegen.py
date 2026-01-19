@@ -90,11 +90,38 @@ class LogicalAnd:
 class LogicalOr:
     pass
 
+@dataclass
+class Equal:
+    pass
+
+@dataclass
+class NotEqual:
+    pass
+
+@dataclass
+class LessThan:
+    pass
+
+@dataclass
+class LessOrEqual:
+    pass
+
+@dataclass
+class GreaterThan:
+    pass
+
+@dataclass
+class GreaterOrEqual:
+    pass
+
 BinaryOp = typing.Union[
     Add, Subtract, Multiply,
     BitwiseAnd, BitwiseOr, BitwiseXor,
     LeftShift, RightShift,
-    LogicalAnd, LogicalOr
+    LogicalAnd, LogicalOr, 
+    Equal, NotEqual,
+    LessThan, LessOrEqual,
+    GreaterThan, GreaterOrEqual
 ]
 
 @dataclass
@@ -119,7 +146,14 @@ class AllocateStack:
 class Ret:
     pass
 
-instruction = typing.Union[Mov, Ret, Unary, AllocateStack, Binary, Idiv, Cdq]
+@dataclass
+class Cmp:
+    left: Operand
+    right: Operand
+    operator: str 
+    dest: Operand
+
+instruction = typing.Union[Mov, Ret, Unary, AllocateStack, Binary, Idiv, Cdq, Cmp]
 
 @dataclass 
 class AsmFunction:
@@ -169,6 +203,18 @@ def convert_tacky_binary_op(tacky_op: tacky.BinaryOp) -> BinaryOp:
         return LogicalAnd()
     elif isinstance(tacky_op, tacky.LogicalOr):
         return LogicalOr()
+    elif isinstance(tacky_op, tacky.Equal):
+        return Equal()
+    elif isinstance(tacky_op, tacky.NotEqual):
+        return NotEqual()
+    elif isinstance(tacky_op, tacky.LessThan):
+        return LessThan()
+    elif isinstance(tacky_op, tacky.LessOrEqual):
+        return LessOrEqual()
+    elif isinstance(tacky_op, tacky.GreaterThan):
+        return GreaterThan()
+    elif isinstance(tacky_op, tacky.GreaterOrEqual):
+        return GreaterOrEqual()
     else:
         raise Exception(f"Unknown tacky binary operator: {tacky_op}")
     
@@ -205,6 +251,28 @@ def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instructi
                 Cdq(),
                 Idiv(divisor=right_operand),
                 Mov(dest=dest_operand, src=Register(name="edx"))
+            ]
+        elif isinstance(statement.operator, (
+            tacky.Equal, tacky.NotEqual, 
+            tacky.LessThan, tacky.LessOrEqual, 
+            tacky.GreaterThan, tacky.GreaterOrEqual
+            )):
+            cmp_operator = ""
+            if isinstance(statement.operator, tacky.Equal):
+                cmp_operator = "e"
+            elif isinstance(statement.operator, tacky.NotEqual):
+                cmp_operator = "ne"
+            elif isinstance(statement.operator, tacky.LessThan):
+                cmp_operator = "l"
+            elif isinstance(statement.operator, tacky.LessOrEqual):
+                cmp_operator = "le"
+            elif isinstance(statement.operator, tacky.GreaterThan):
+                cmp_operator = "g"
+            elif isinstance(statement.operator, tacky.GreaterOrEqual):
+                cmp_operator = "ge"
+            return [
+                Mov(dest=Register(name="eax"), src=left_operand),
+                Cmp(left=Register(name="eax"), right=right_operand, operator=cmp_operator, dest=dest_operand),
             ]
         else:
             binary_op = convert_tacky_binary_op(statement.operator)
@@ -253,6 +321,11 @@ def replace_pseudo_registers(asm_program: AsmProgram) -> typing.Tuple[AsmProgram
         elif isinstance(instr, Idiv):
             new_divisor = replace_operand(instr.divisor)
             return Idiv(divisor=new_divisor)
+        elif isinstance(instr, Cmp):
+            new_left = replace_operand(instr.left)
+            new_right = replace_operand(instr.right)
+            new_dest = replace_operand(instr.dest)
+            return Cmp(left=new_left, right=new_right, operator=instr.operator, dest=new_dest)
         else:
             return instr
     
@@ -295,6 +368,15 @@ def fix_instructions(program: AsmProgram, stack_size: int) -> AsmProgram:
             if isinstance(instr.divisor, Imm):
                 new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.divisor))
                 new_instructions.append(Idiv(divisor=Register(name="r10d")))
+            else:
+                new_instructions.append(instr)
+        elif isinstance(instr, Cmp):
+            if isinstance(instr.left, StackLocation) and isinstance(instr.right, StackLocation):
+                new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.right))
+                new_instructions.append(Cmp(left=instr.left, right=Register(name="r10d"), operator=instr.operator, dest=instr.dest))
+            elif isinstance(instr.right, Imm) and isinstance(instr.left, StackLocation):
+                new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.right))
+                new_instructions.append(Cmp(left=instr.left, right=Register(name="r10d"), operator=instr.operator, dest=instr.dest))
             else:
                 new_instructions.append(instr)
         else:

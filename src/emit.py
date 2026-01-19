@@ -74,6 +74,28 @@ def emit_instruction(instruction: codegen.instruction) -> str:
         return f"    subq ${instruction.size}, %rsp"
     elif isinstance(instruction, codegen.Ret):
         return "    movq %rbp, %rsp\n    popq %rbp\n    ret"
+    elif isinstance(instruction, codegen.Cmp):
+        left = emit_operand(instruction.left)
+        right = emit_operand(instruction.right)
+        lines = []
+        lines.append(f"    cmpl {right}, {left}")
+        set_instr_map = {
+            "e": "setz",
+            "ne": "setne",
+            "l": "setl",
+            "le": "setle",
+            "g": "setg",
+            "ge": "setge"
+        }
+        if instruction.operator in set_instr_map:
+            set_instr = set_instr_map[instruction.operator]
+            lines.append(f"    {set_instr} %al")
+            lines.append(f"    movzbl %al, %eax")
+            dest = emit_operand(instruction.dest)
+            lines.append(f"    movl %eax, {dest}")
+            return "\n".join(lines)
+        else:
+            raise Exception(f"Unknown comparison operator: {instruction.operator}")
     else:
         raise Exception(f"Unknown instruction type: {instruction}")
     
