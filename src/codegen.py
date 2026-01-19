@@ -153,7 +153,31 @@ class Cmp:
     operator: str 
     dest: Operand
 
-instruction = typing.Union[Mov, Ret, Unary, AllocateStack, Binary, Idiv, Cdq, Cmp]
+@dataclass
+class Jump:
+    label: str
+
+@dataclass
+class JumpIfZero:
+    label: str
+
+@dataclass
+class JumpIfNotZero:
+    label: str
+
+@dataclass
+class AsmLabel:
+    name: str
+
+@dataclass
+class Test:
+    operand: Operand
+
+instruction = typing.Union[
+    Mov, Ret, Unary, AllocateStack, 
+    Binary, Idiv, Cdq, Cmp, Jump, JumpIfZero, 
+    JumpIfNotZero, AsmLabel, Test
+]
 
 @dataclass 
 class AsmFunction:
@@ -280,6 +304,23 @@ def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instructi
                 Mov(dest=dest_operand, src=left_operand),
                 Binary(operator=binary_op, src=right_operand, dest=dest_operand)
             ]
+    elif isinstance(statement, tacky.Label):
+        return [AsmLabel(name=statement.name)]
+    elif isinstance(statement, tacky.Jump):
+        if statement.condition == 'jmp':
+            return [Jump(label=statement.label)]
+
+        src_operand = convert_tacky_operand(statement.src) if statement.src is not None else None
+        test_instrs = []
+        if src_operand is not None:
+            # Move to eax then test eax, eax
+            test_instrs.append(Mov(dest=Register(name="eax"), src=src_operand))
+            test_instrs.append(Test(operand=Register(name="eax")))
+
+        if statement.condition == 'jz':
+            return test_instrs + [JumpIfZero(label=statement.label)]
+        elif statement.condition == 'jnz':
+            return test_instrs + [JumpIfNotZero(label=statement.label)]
     else:
         raise Exception(f"Unknown tacky statement type: {statement}")
     
@@ -326,6 +367,9 @@ def replace_pseudo_registers(asm_program: AsmProgram) -> typing.Tuple[AsmProgram
             new_right = replace_operand(instr.right)
             new_dest = replace_operand(instr.dest)
             return Cmp(left=new_left, right=new_right, operator=instr.operator, dest=new_dest)
+        elif isinstance(instr, Test):
+            new_operand = replace_operand(instr.operand)
+            return Test(operand=new_operand)
         else:
             return instr
     
@@ -377,6 +421,12 @@ def fix_instructions(program: AsmProgram, stack_size: int) -> AsmProgram:
             elif isinstance(instr.right, Imm) and isinstance(instr.left, StackLocation):
                 new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.right))
                 new_instructions.append(Cmp(left=instr.left, right=Register(name="r10d"), operator=instr.operator, dest=instr.dest))
+            else:
+                new_instructions.append(instr)
+        elif isinstance(instr, Test):
+            if isinstance(instr.operand, StackLocation):
+                new_instructions.append(Mov(dest=Register(name="r10d"), src=instr.operand))
+                new_instructions.append(Test(operand=Register(name="r10d")))
             else:
                 new_instructions.append(instr)
         else:

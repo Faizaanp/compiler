@@ -96,6 +96,17 @@ def emit_instruction(instruction: codegen.instruction) -> str:
             return "\n".join(lines)
         else:
             raise Exception(f"Unknown comparison operator: {instruction.operator}")
+    elif isinstance(instruction, codegen.AsmLabel):
+        return f"{instruction.name}:"
+    elif isinstance(instruction, codegen.Jump):
+        return f"    jmp {instruction.label}"
+    elif isinstance(instruction, codegen.JumpIfZero):
+        return f"    jz {instruction.label}"
+    elif isinstance(instruction, codegen.JumpIfNotZero):
+        return f"    jnz {instruction.label}"
+    elif isinstance(instruction, codegen.Test):
+        operand = emit_operand(instruction.operand)
+        return f"    testl {operand}, {operand}"
     else:
         raise Exception(f"Unknown instruction type: {instruction}")
     
@@ -131,4 +142,4 @@ def emit(assembly, output_file):
     with open(output_file, 'w') as f:
         f.write(asm_code)
         f.write('\n')
-    
+

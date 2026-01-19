@@ -129,7 +129,17 @@ class BinaryOperation:
 class Return:
     exp: Val
 
-Statement = typing.Union[Return, UnaryOperation, BinaryOperation]
+@dataclass
+class Label:
+    name: str
+
+@dataclass
+class Jump:
+    label: str
+    condition: str
+    src: typing.Optional[Val] = None
+
+Statement = typing.Union[Return, UnaryOperation, BinaryOperation, Label, Jump]
 
 @dataclass
 class Function:
@@ -141,11 +151,18 @@ class Program:
     functions: typing.List[Function]
 
 temp_var_counter = 0
+label_counter = 0
 
 def make_new_temp_var() -> str:
     global temp_var_counter
     name = f"t{temp_var_counter}"
     temp_var_counter += 1
+    return name
+
+def make_new_label() -> str:
+    global label_counter
+    name = f"label{label_counter}"
+    label_counter += 1
     return name
 
 def convert_binary_operator(op) -> BinaryOp:
@@ -233,13 +250,67 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
         return dst
     
     elif isinstance(exp, ASTBinary):
-        left = emit_tacky_exp(exp.left, statements)
-        right = emit_tacky_exp(exp.right, statements)
-        dst_name = make_new_temp_var()
-        dst = Variable(name=dst_name)
-        tacky_op = convert_binary_operator(exp.operator)
-        statements.append(BinaryOperation(operator=tacky_op, left=left, right=right, dest=dst))
-        return dst
+        if isinstance(exp.operator, parser.LogicalAnd):
+            left = emit_tacky_exp(exp.left, statements)
+            dst_name = make_new_temp_var()
+            dst = Variable(name=dst_name)
+
+            # dst = left
+            statements.append(BinaryOperation(operator=Add(), left=left, right=Constant(0), dest=dst))
+
+            false_label = make_new_label()
+            end_label = make_new_label()
+
+            # if dst == 0 jump to false_label
+            statements.append(Jump(condition='jz', label=false_label, src=dst))
+
+            right = emit_tacky_exp(exp.right, statements)
+            # dst = right
+            statements.append(BinaryOperation(operator=Add(), left=right, right=Constant(0), dest=dst))
+            statements.append(Jump(condition='jmp', label=end_label))
+
+            # false_label: dst = 0
+            statements.append(Label(name=false_label))
+            statements.append(BinaryOperation(operator=Add(), left=Constant(0), right=Constant(0), dest=dst))
+
+            # end_label
+            statements.append(Label(name=end_label))
+            return dst
+
+        elif isinstance(exp.operator, parser.LogicalOr):
+            left = emit_tacky_exp(exp.left, statements)
+            dst_name = make_new_temp_var()
+            dst = Variable(name=dst_name)
+
+            # dst = left
+            statements.append(BinaryOperation(operator=Add(), left=left, right=Constant(0), dest=dst))
+
+            true_label = make_new_label()
+            end_label = make_new_label()
+
+            # if dst != 0 jump to true_label
+            statements.append(Jump(condition='jnz', label=true_label, src=dst))
+
+            right = emit_tacky_exp(exp.right, statements)
+            # dst = right
+            statements.append(BinaryOperation(operator=Add(), left=right, right=Constant(0), dest=dst))
+            statements.append(Jump(condition='jmp', label=end_label))
+
+            # true_label: dst = 1
+            statements.append(Label(name=true_label))
+            statements.append(BinaryOperation(operator=Add(), left=Constant(1), right=Constant(0), dest=dst))
+
+            # end_label
+            statements.append(Label(name=end_label))
+            return dst
+        else:
+            left = emit_tacky_exp(exp.left, statements)
+            right = emit_tacky_exp(exp.right, statements)
+            dst_name = make_new_temp_var()
+            dst = Variable(name=dst_name)
+            tacky_op = convert_binary_operator(exp.operator)
+            statements.append(BinaryOperation(operator=tacky_op, left=left, right=right, dest=dst))
+            return dst
     else:
         raise ValueError(f"Unknown expression type: {type(exp)}")
     
