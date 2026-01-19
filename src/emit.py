@@ -142,4 +142,3 @@ def emit(assembly, output_file):
     with open(output_file, 'w') as f:
         f.write(asm_code)
         f.write('\n')
-
