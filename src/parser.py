@@ -19,7 +19,11 @@ class Complement:
 class Negate:
     pass
 
-UnaryOp = typing.Union[Complement, Negate]
+@dataclass
+class Exclamation:
+    pass
+
+UnaryOp = typing.Union[Complement, Negate, Exclamation]
 
 @dataclass
 class UnaryExpression:
@@ -66,12 +70,21 @@ class LeftShift:
 class RightShift:
     pass
 
+@dataclass
+class LogicalAnd:
+    pass
+
+@dataclass
+class LogicalOr:
+    pass   
+
 BinaryOp = typing.Union[
     Add, Subtract, 
     Multiply, Divide, 
     Remainder, BitwiseAnd, 
     BitwiseOr, BitwiseXor, 
-    LeftShift, RightShift
+    LeftShift, RightShift,
+    LogicalAnd, LogicalOr,
 ]
 
 @dataclass
@@ -130,6 +143,10 @@ class parser:
             return 33
         elif token_type == TokenType.PIPE:
             return 31
+        elif token_type == TokenType.LOGICAL_AND:
+            return 25
+        elif token_type == TokenType.LOGICAL_OR:
+            return 20
         else:
             return 0
 
@@ -162,7 +179,7 @@ class parser:
         
         if next_token.type == TokenType.CONSTANT:
             return self.parse_constant()
-        elif next_token.type in [TokenType.TILDE, TokenType.MINUS]:
+        elif next_token.type in [TokenType.TILDE, TokenType.MINUS, TokenType.EXCLAMATION]:
             operator = self.parse_unop()
             inner_exp = self.parse_factor()
             return UnaryExpression(operator=operator, operand=inner_exp)
@@ -185,7 +202,8 @@ class parser:
                 TokenType.ASTERISK, TokenType.SLASH, 
                 TokenType.PERCENT, TokenType.AMPERSAND,
                 TokenType.CARET, TokenType.PIPE,
-                TokenType.LSHIFT, TokenType.RSHIFT
+                TokenType.LSHIFT, TokenType.RSHIFT,
+                TokenType.LOGICAL_AND, TokenType.LOGICAL_OR
                 ] and self.precedence(next_token.type) >= min_precedence
         ):
         
@@ -206,6 +224,9 @@ class parser:
         elif token.type == TokenType.MINUS:
             self.advance()
             return Negate()
+        elif token.type == TokenType.EXCLAMATION:
+            self.advance()
+            return Exclamation()
         else:
             raise Exception(f"Expected unary operator, got {token.type}")
         
@@ -242,6 +263,12 @@ class parser:
         elif token.type == TokenType.RSHIFT:
             self.advance()
             return RightShift()
+        elif token.type == TokenType.LOGICAL_AND:
+            self.advance()
+            return LogicalAnd()
+        elif token.type == TokenType.LOGICAL_OR:
+            self.advance()
+            return LogicalOr()
         else:
             raise Exception(f"Expected binary operator, got {token.type}")
 
@@ -278,7 +305,12 @@ def pretty_print_ast(node, indent: int =0):
     elif isinstance(node, Constant):
         return f"{prefix}Constant: {node.value}"
     elif isinstance(node, UnaryExpression):
-        op_name = "Complement" if isinstance(node.operator, Complement) else "Negate"
+        if isinstance(node.operator, Complement):
+            op_name = "Complement"
+        elif isinstance(node.operator, Negate):
+            op_name = "Negate"
+        elif isinstance(node.operator, Exclamation):
+            op_name = "LogicalNot"
         return f"{prefix}Unary ({op_name}):\n{pretty_print_ast(node.operand, indent + 2)}"
     elif isinstance(node, BinaryExpression):
         if isinstance(node.operator, Add):
@@ -301,6 +333,10 @@ def pretty_print_ast(node, indent: int =0):
             op_name = "LeftShift"
         elif isinstance(node.operator, RightShift):
             op_name = "RightShift"
+        elif isinstance(node.operator, LogicalAnd):
+            op_name = "LogicalAnd"
+        elif isinstance(node.operator, LogicalOr):
+            op_name = "LogicalOr"
         else:
             op_name = "UnknownOp"
         return (f"{prefix}Binary ({op_name}):\n"
