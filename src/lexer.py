@@ -49,6 +49,8 @@ class TokenType(Enum):
     LESS_EQUAL = auto()
     GREATER_EQUAL = auto()
 
+    ASSIGN = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -99,6 +101,7 @@ class Lexer:
         (r'\{', 'OPEN_BRACE'),
         (r'\}', 'CLOSE_BRACE'),
         (r';', 'SEMICOLON'),
+        (r'=', 'ASSIGN'),
     ]
 
     def __init__(self, source_code: str):
@@ -170,6 +173,7 @@ class Lexer:
                         'GREATER_THAN': TokenType.GREATER_THAN,
                         'LESS_EQUAL': TokenType.LESS_EQUAL,
                         'GREATER_EQUAL': TokenType.GREATER_EQUAL,
+                        'ASSIGN': TokenType.ASSIGN,
                     }
                     return Token(token_type_map[Token_type])
         return None

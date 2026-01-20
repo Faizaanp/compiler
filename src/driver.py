@@ -47,6 +47,7 @@ def main():
     parser.add_argument("source_file", help="Path to the C source file")
     parser.add_argument("--lex", action="store_true", help="Run lexer only")
     parser.add_argument("--parse", action="store_true", help="Run lexer and parser only")
+    parser.add_argument("--validate", action="store_true", help="Run through semantic analysis only")
     parser.add_argument("--codegen", action="store_true", help="Run through code generation only")
     parser.add_argument("-S", action="store_true", help="Emit assembly file but don't assemble/link")
     parser.add_argument("--debug", action="store_true", help="Enable debug output")
@@ -108,6 +109,20 @@ def main():
             preprocessed_file.unlink(missing_ok=True)
             return 0
         
+        if args.validate:
+            try:
+                from semantics.variable_resolution import validate_ast
+                validated_ast = validate_ast(ast)
+                if args.debug:
+                    from parser import pretty_print_ast
+                    print(pretty_print_ast(validated_ast))
+                preprocessed_file.unlink(missing_ok=True)
+                return 0
+            except Exception as e:
+                print(f"Semantic analysis failed: {e}", file=sys.stderr)
+                preprocessed_file.unlink(missing_ok=True)
+                return 1
+        
         if args.tacky:
             try:
                 tacky_ast = emit_tacky(ast)
@@ -123,7 +138,9 @@ def main():
         
         # Step 4: Generate assembly
         try:
-            tacky_program = emit_tacky(ast)
+            from semantics.variable_resolution import validate_ast
+            validated_ast = validate_ast(ast)
+            tacky_program = emit_tacky(validated_ast)
             assembly = generate_assembly(tacky_program)
         except Exception as e:
             print(f"Code generation failed: {e}", file=sys.stderr)
