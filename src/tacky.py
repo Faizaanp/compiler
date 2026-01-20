@@ -228,9 +228,22 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
     from parser import Complement as ParserComplement, Negate as ParserNegate
     from parser import BinaryExpression as ASTBinary
     from parser import Exclamation as ParserExclamation
+    from parser import Variable as ASTVariable
+    from parser import Assignment as ASTAssignment
 
     if isinstance(exp, ASTConstant):
         return Constant(value=exp.value)
+    
+    elif isinstance(exp, ASTVariable):
+        return Variable(name=exp.name)
+    
+    elif isinstance(exp, ASTAssignment):
+        if not isinstance(exp.left, parser.Variable):
+            raise ValueError("Invalid lvalue in assignment")
+        src = emit_tacky_exp(exp.right, statements)
+        dst = Variable(name=exp.left.name)
+        statements.append(BinaryOperation(operator=Add(), left=src, right=Constant(0), dest=dst))
+        return dst
     
     elif isinstance(exp, ASTUnary):
         src = emit_tacky_exp(exp.operand, statements)
@@ -320,12 +333,50 @@ def emit_tacky_return(ret_node, statements: typing.List[Statement]):
 
 def emit_tacky_function(func_node) -> Function:
     statements: typing.List[Statement] = []
-    emit_tacky_return(func_node.body, statements)
+
+    for item in func_node.body:
+        emit_tacky_block_item(item, statements)
+    statements.append(Return(exp=Constant(0))) 
     return Function(name=func_node.name, body=statements)
 
 def emit_tacky_program(prog_node) -> Program:
     tacky_func = emit_tacky_function(prog_node.functions)
     return Program(functions=[tacky_func])
+
+def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
+    from parser import Return as ASTReturn
+    from parser import ExpressionStatement as ASTExpressionStatement
+    from parser import Null as ASTNull
+
+    if isinstance(stmt, ASTReturn):
+        ret_exp = emit_tacky_exp(stmt.exp, statements)
+        statements.append(Return(exp=ret_exp))
+    elif isinstance(stmt, ASTExpressionStatement):
+        emit_tacky_exp(stmt.exp, statements)
+    elif isinstance(stmt, ASTNull):
+        pass    
+    else:
+        raise ValueError(f"Unknown statement type: {type(stmt)}")
+    
+def emit_tacky_declaration(decl, statements: typing.List[Statement]) -> None:
+
+    if decl.initializer is None:
+        return
+    
+    src = emit_tacky_exp(decl.initializer, statements)
+    dst = Variable(name=decl.name)
+    statements.append(BinaryOperation(operator=Add(), left=src, right=Constant(0), dest=dst))
+
+def emit_tacky_block_item(item, statements: typing.List[Statement]) -> None:
+    from parser import BlockItemDeclaration as ASTBlockItemDeclaration
+    from parser import BlockItemStatement as ASTBlockItemStatement
+
+    if isinstance(item, ASTBlockItemDeclaration):
+        emit_tacky_declaration(item.declaration, statements)
+    elif isinstance(item, ASTBlockItemStatement):
+        emit_tacky_statement(item.statement, statements)
+    else:
+        raise ValueError(f"Unknown block item type: {type(item)}")
 
 def pretty_print_tacky_ast(node, indent=0) -> str:
     prefix = ' ' * indent

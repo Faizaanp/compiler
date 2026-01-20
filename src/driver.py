@@ -138,7 +138,9 @@ def main():
         
         # Step 4: Generate assembly
         try:
-            tacky_program = emit_tacky(ast)
+            from semantics.variable_resolution import validate_ast
+            validated_ast = validate_ast(ast)
+            tacky_program = emit_tacky(validated_ast)
             assembly = generate_assembly(tacky_program)
         except Exception as e:
             print(f"Code generation failed: {e}", file=sys.stderr)
