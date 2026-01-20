@@ -120,16 +120,49 @@ class BinaryExpression:
     left:  'Expression'
     right: 'Expression'
 
-Expression = typing.Union[Constant, UnaryExpression, BinaryExpression]
+@dataclass
+class Variable:
+    name: str
+
+@dataclass
+class Assignment:
+    left : 'Expression'
+    right: 'Expression'
+
+Expression = typing.Union[Constant, UnaryExpression, BinaryExpression, Variable, Assignment]
 
 @dataclass
 class Return:
     exp: 'Expression'
 
 @dataclass
+class ExpressionStatement:
+    exp: 'Expression'
+
+class Null:
+    pass
+
+Statement = typing.Union[Return, ExpressionStatement, Null]
+
+@dataclass
+class Declaration:
+    name: str
+    initializer: typing.Optional['Expression'] = None
+
+@dataclass
+class BlockItemStatement:
+    statement: Statement
+
+@dataclass 
+class BlockItemDeclaration:
+    declaration: Declaration
+
+BlockItem = typing.Union[BlockItemStatement, BlockItemDeclaration]
+
+@dataclass
 class Function:
     name: str
-    body: 'Return'
+    body: typing.List[BlockItem]
 
 @dataclass
 class program:
@@ -178,6 +211,8 @@ class parser:
             return 25
         elif token_type == TokenType.LOGICAL_OR:
             return 20
+        elif token_type == TokenType.ASSIGN:
+            return 1
         else:
             return 0
 
@@ -210,6 +245,9 @@ class parser:
         
         if next_token.type == TokenType.CONSTANT:
             return self.parse_constant()
+        elif next_token.type == TokenType.IDENTIFIER:
+            ident_token = self.advance()
+            return Variable(name=ident_token.value)
         elif next_token.type in [TokenType.TILDE, TokenType.MINUS, TokenType.EXCLAMATION]:
             operator = self.parse_unop()
             inner_exp = self.parse_factor()
@@ -237,14 +275,19 @@ class parser:
                 TokenType.LOGICAL_AND, TokenType.LOGICAL_OR,
                 TokenType.EQUALS_TO, TokenType.NOT_EQUALS,
                 TokenType.LESS_THAN, TokenType.GREATER_THAN,
-                TokenType.LESS_EQUAL, TokenType.GREATER_EQUAL
+                TokenType.LESS_EQUAL, TokenType.GREATER_EQUAL,
+                TokenType.ASSIGN
                 ] and self.precedence(next_token.type) >= min_precedence
-        ):
-        
-            operator = self.parse_binop()
-            right_exp = self.parse_expression(self.precedence(next_token.type) + 1)
-            left_exp = BinaryExpression(operator=operator, left=left_exp, right=right_exp)
+        ): 
 
+            if next_token.type == TokenType.ASSIGN:
+                self.advance()
+                right_exp = self.parse_expression(self.precedence(next_token.type))
+                left_exp = Assignment(left=left_exp, right=right_exp)
+            else:
+                operator = self.parse_binop()
+                right_exp = self.parse_expression(self.precedence(next_token.type) + 1)
+                left_exp = BinaryExpression(operator=operator, left=left_exp, right=right_exp)
             next_token = self.peek()
 
         return left_exp
@@ -336,7 +379,11 @@ class parser:
         self.expect_token(TokenType.VOID)
         self.expect_token(TokenType.CLOSE_PARA)
         self.expect_token(TokenType.OPEN_BRACE)
-        body = self.parse_statement()
+        body = []
+        while self.peek() and self.peek().type != TokenType.CLOSE_BRACE:
+            block_item = self.parse_block_item()
+            body.append(block_item)
+
         self.expect_token(TokenType.CLOSE_BRACE)
         return Function(name=name_token.value, body=body)
     
@@ -345,6 +392,42 @@ class parser:
         self.expect_token(TokenType.EOF)
         return program(functions=function)
     
+    def parse_declaration(self) -> Declaration:
+        self.expect_token(TokenType.INT)
+        name_token = self.expect_token(TokenType.IDENTIFIER)
+        initializer = None
+        if self.peek() and self.peek().type == TokenType.ASSIGN:
+            self.advance()
+            initializer = self.parse_expression()
+        self.expect_token(TokenType.SEMICOLON)
+        return Declaration(name=name_token.value, initializer=initializer)
+    
+    def parse_statement(self) -> Statement:
+        next_token = self.peek()
+        
+        if next_token.type == TokenType.RETURN:
+            self.advance()
+            exp = self.parse_expression()
+            self.expect_token(TokenType.SEMICOLON)
+            return Return(exp=exp)
+        elif next_token.type == TokenType.SEMICOLON:
+            self.advance()
+            return Null()
+        else:
+            exp = self.parse_expression()
+            self.expect_token(TokenType.SEMICOLON)
+            return ExpressionStatement(exp=exp)
+        
+    def parse_block_item(self) -> BlockItem:
+        next_token = self.peek()
+        
+        if next_token.type == TokenType.INT:
+            declaration = self.parse_declaration()
+            return BlockItemDeclaration(declaration=declaration)
+        else:
+            statement = self.parse_statement()
+            return BlockItemStatement(statement=statement)
+    
 
 def pretty_print_ast(node, indent: int =0):
     prefix = ' ' * indent
@@ -352,11 +435,31 @@ def pretty_print_ast(node, indent: int =0):
     if isinstance(node, program):
         return f"{prefix}Program:\n{pretty_print_ast(node.functions, indent + 2)}"
     elif isinstance(node, Function):
-        return f"{prefix}Function: {node.name}\n{pretty_print_ast(node.body, indent + 2)}"
+        result = f"{prefix}Function: {node.name}\n"
+        for item in node.body:
+            result += pretty_print_ast(item, indent + 2) + "\n"
+        return result.strip()
+    elif isinstance(node, BlockItemStatement):
+        return f"{prefix}S:\n{pretty_print_ast(node.statement, indent + 2)}"
+    elif isinstance(node, BlockItemDeclaration):
+        return f"{prefix}D:\n{pretty_print_ast(node.declaration, indent + 2)}"
+    elif isinstance(node, Declaration):
+        if node.initializer:
+            return f"{prefix}Declaration: {node.name}\n{pretty_print_ast(node.initializer, indent + 2)}"
+        else:
+            return f"{prefix}Declaration: {node.name} (no initializer)"
     elif isinstance(node, Return):
         return f"{prefix}Return:\n{pretty_print_ast(node.exp, indent + 2)}"
+    elif isinstance(node, ExpressionStatement):
+        return f"{prefix}Expression:\n{pretty_print_ast(node.exp, indent + 2)}"
+    elif isinstance(node, Null):
+        return f"{prefix}Null"
     elif isinstance(node, Constant):
         return f"{prefix}Constant: {node.value}"
+    elif isinstance(node, Variable):
+        return f"{prefix}Var: {node.name}"
+    elif isinstance(node, Assignment):
+        return f"{prefix}Assignment:\n{pretty_print_ast(node.left, indent + 2)}\n{pretty_print_ast(node.right, indent + 2)}"
     elif isinstance(node, UnaryExpression):
         if isinstance(node.operator, Complement):
             op_name = "Complement"
