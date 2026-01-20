@@ -230,6 +230,9 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
     from parser import Exclamation as ParserExclamation
     from parser import Variable as ASTVariable
     from parser import Assignment as ASTAssignment
+    from parser import CompoundAssignment as ASTCompoundAssign
+    from parser import Prefixop as ASTPrefix
+    from parser import Postfixop as ASTPostfix
 
     if isinstance(exp, ASTConstant):
         return Constant(value=exp.value)
@@ -244,6 +247,43 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
         dst = Variable(name=exp.left.name)
         statements.append(BinaryOperation(operator=Add(), left=src, right=Constant(0), dest=dst))
         return dst
+
+    elif isinstance(exp, ASTCompoundAssign):
+        if not isinstance(exp.left, parser.Variable):
+            raise ValueError("Invalid lvalue in compound assignment")
+        lhs_val = emit_tacky_exp(exp.left, statements)
+        rhs_val = emit_tacky_exp(exp.right, statements)
+        op = convert_binary_operator(exp.operator)
+        dst = Variable(name=exp.left.name)
+        statements.append(BinaryOperation(operator=op, left=lhs_val, right=rhs_val, dest=dst))
+        return dst
+
+    elif isinstance(exp, ASTPrefix):
+        if not isinstance(exp.operand, parser.Variable):
+            raise ValueError("Invalid operand for prefix inc/dec")
+        step_op = Add() if exp.operator == '++' else Subtract()
+        src = emit_tacky_exp(exp.operand, statements)
+        dst = Variable(name=exp.operand.name)
+        statements.append(BinaryOperation(operator=step_op, left=src, right=Constant(1), dest=dst))
+        return dst
+
+    elif isinstance(exp, ASTPostfix):
+        # a++ / a-- : yield old value, then update
+        if not isinstance(exp.operand, parser.Variable):
+            raise ValueError("Invalid operand for postfix inc/dec")
+        step_op = Add() if exp.operator == '++' else Subtract()
+        src = emit_tacky_exp(exp.operand, statements)
+
+        # tmp = src (copy)
+        tmp_name = make_new_temp_var()
+        tmp_var = Variable(name=tmp_name)
+        statements.append(BinaryOperation(operator=Add(), left=src, right=Constant(0), dest=tmp_var))
+
+        # dest = src +/- 1 (write back to original variable)
+        dst = Variable(name=exp.operand.name)
+        statements.append(BinaryOperation(operator=step_op, left=src, right=Constant(1), dest=dst))
+
+        return tmp_var
     
     elif isinstance(exp, ASTUnary):
         src = emit_tacky_exp(exp.operand, statements)
