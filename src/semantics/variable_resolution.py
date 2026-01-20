@@ -5,9 +5,9 @@ This modeule perform variable resolution and semantic analysis.
 import typing
 
 from parser import (
-    program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
+    Program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
     Statement, Return, ExpressionStatement, Null,
-    Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment
+    Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop
 )
 
 temp_var_counter = 0
@@ -44,6 +44,36 @@ def resolve_expression(exp: Expression, var_map: dict) -> Expression:
         return Assignment(
             left=Variable(name=var_map[exp.left.name]),
             right=resolve_expression(exp.right, var_map)
+        )
+    elif isinstance(exp, CompoundAssignment):
+        if not isinstance(exp.left, Variable):
+            raise Exception("Invalid lvalue in compound assignment")
+        if exp.left.name not in var_map:
+            raise Exception(f"Variable '{exp.left.name}' used before declaration.")
+        resolved_left = resolve_expression(exp.left, var_map)
+        resolved_right = resolve_expression(exp.right, var_map)
+        return CompoundAssignment(
+            operator=exp.operator,
+            left=resolved_left,
+            right=resolved_right
+        )
+    elif isinstance(exp, Prefixop):
+        if not isinstance(exp.operand,Variable):
+            raise Exception("Invalid operand in prefix operation")
+        if exp.operand.name not in var_map:
+            raise Exception(f"Variable '{exp.operand.name}' used before declaration.")
+        return Prefixop(
+            operator=exp.operator,
+            operand=resolve_expression(exp.operand, var_map)
+        )
+    elif isinstance(exp, Postfixop):
+        if not isinstance(exp.operand,Variable):
+            raise Exception("Invalid operand in postfix operation")
+        if exp.operand.name not in var_map:
+            raise Exception(f"Variable '{exp.operand.name}' used before declaration.")
+        return Postfixop(
+            operator=exp.operator,
+            operand=resolve_expression(exp.operand, var_map)
         )
     else:
         raise Exception(f"Unknown expression type: {exp}")
@@ -90,12 +120,12 @@ def resolve_function(func: Function) -> Function:
         new_body.append(new_item)
     return Function(name=func.name, body=new_body)
 
-def resolve_program(prog: program) -> program:
+def resolve_program(prog: Program) -> Program:
     # prog.functions is a single Function, not a list
     new_func = resolve_function(prog.functions)
-    return program(functions=new_func)
+    return Program(functions=new_func)
 
-def validate_ast(prog: program) -> None:
+def validate_ast(prog: Program) -> Program:
     """
     Args:
         prog (program): The AST to validate
