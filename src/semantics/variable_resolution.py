@@ -1,0 +1,107 @@
+"""
+This modeule perform variable resolution and semantic analysis.
+"""
+
+import typing
+
+from parser import (
+    program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
+    Statement, Return, ExpressionStatement, Null,
+    Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment
+)
+
+temp_var_counter = 0
+
+def generate_temp_var(original_name: str) -> str:
+    global temp_var_counter
+    temp_var_name = f"{original_name}.{temp_var_counter}"
+    temp_var_counter += 1
+    return temp_var_name
+
+def resolve_expression(exp: Expression, var_map: dict) -> Expression:
+    if isinstance(exp, Constant):
+        return exp
+    elif isinstance(exp, Variable):
+        if exp.name not in var_map:
+            raise Exception(f"Variable '{exp.name}' used before declaration.")
+        return Variable(name=var_map[exp.name])
+    elif isinstance(exp, UnaryExpression):
+        return UnaryExpression(
+            operator=exp.operator,
+            operand=resolve_expression(exp.operand, var_map)
+        )
+    elif isinstance(exp, BinaryExpression):
+        return BinaryExpression(
+            operator=exp.operator,
+            left=resolve_expression(exp.left, var_map),
+            right=resolve_expression(exp.right, var_map)
+        )
+    elif isinstance(exp, Assignment):
+        if not isinstance(exp.left, Variable):
+            raise Exception("Invalid lvalue in assignment")
+        if exp.left.name not in var_map:
+            raise Exception(f"Variable '{exp.left.name}' used before declaration.")
+        return Assignment(
+            left=Variable(name=var_map[exp.left.name]),
+            right=resolve_expression(exp.right, var_map)
+        )
+    else:
+        raise Exception(f"Unknown expression type: {exp}")
+
+def resolve_declaration(decl: Declaration, var_map: dict) -> Declaration:
+    if decl.name in var_map:
+        raise Exception(f"Variable '{decl.name}' already declared.")
+    temp_name = generate_temp_var(decl.name)
+    var_map[decl.name] = temp_name
+
+    new_initializer = None
+    if decl.initializer is not None:
+        new_initializer = resolve_expression(decl.initializer, var_map)
+    
+    return Declaration(name=temp_name, initializer=new_initializer)
+
+def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
+    if isinstance(stmt, Return):
+        new_expr = resolve_expression(stmt.exp, var_map)
+        return Return(exp=new_expr)
+    elif isinstance(stmt, ExpressionStatement):
+        new_expr = resolve_expression(stmt.exp, var_map)
+        return ExpressionStatement(exp=new_expr)
+    elif isinstance(stmt, Null):
+        return stmt
+    else:
+        raise Exception(f"Unknown statement type: {stmt}")
+
+def resolve_block_item(item: typing.Union[BlockItemStatement, BlockItemDeclaration], var_map: dict) -> typing.Union[BlockItemStatement, BlockItemDeclaration]:
+    if isinstance(item, BlockItemDeclaration):
+        new_decl = resolve_declaration(item.declaration, var_map)
+        return BlockItemDeclaration(declaration=new_decl)
+    elif isinstance(item, BlockItemStatement):
+        new_stmt = resolve_statement(item.statement, var_map)
+        return BlockItemStatement(statement=new_stmt)
+    else:
+        raise Exception(f"Unknown block item type: {item}")
+    
+def resolve_function(func: Function) -> Function:
+    var_map = {}
+    new_body = []
+    for item in func.body:
+        new_item = resolve_block_item(item, var_map)
+        new_body.append(new_item)
+    return Function(name=func.name, body=new_body)
+
+def resolve_program(prog: program) -> program:
+    # prog.functions is a single Function, not a list
+    new_func = resolve_function(prog.functions)
+    return program(functions=new_func)
+
+def validate_ast(prog: program) -> None:
+    """
+    Args:
+        prog (program): The AST to validate
+        
+    Raises:
+        Exception: If semantic validation fails
+    """
+    resolved_prog = resolve_program(prog)
+    return resolved_prog
