@@ -50,6 +50,17 @@ class TokenType(Enum):
     GREATER_EQUAL = auto()
 
     ASSIGN = auto()
+    PLUS_ASSIGN = auto()
+    MINUS_ASSIGN = auto()
+    MULTIPLY_ASSIGN = auto()
+    DIVIDE_ASSIGN = auto()
+    REMAINDER_ASSIGN = auto()
+    PIPE_ASSIGN = auto()
+    AMPERSAND_ASSIGN = auto()
+    CARET_ASSIGN = auto()
+    LSHIFT_ASSIGN = auto()
+    RSHIFT_ASSIGN = auto()
+    INCREMENT = auto()
 
     EOF = auto()
 
@@ -84,6 +95,17 @@ class Lexer:
         (r'<', 'LESS_THAN'),
         (r'>', 'GREATER_THAN'),
         (r'--', 'DECREMENT'),
+        (r'\+=', 'PLUS_ASSIGN'),
+        (r'-=', 'MINUS_ASSIGN'),
+        (r'\*=', 'MULTIPLY_ASSIGN'),
+        (r'/=', 'DIVIDE_ASSIGN'),
+        (r'%=', 'REMAINDER_ASSIGN'),
+        (r'&=', 'AMPERSAND_ASSIGN'),
+        (r'\|=', 'PIPE_ASSIGN'),
+        (r'\^=', 'CARET_ASSIGN'),
+        (r'<<=', 'LSHIFT_ASSIGN'),
+        (r'>>=', 'RSHIFT_ASSIGN'),
+        (r'\+\+', 'INCREMENT'),
         (r'-', 'MINUS'),
         (r'~', 'TILDE'),
         (r'\+', 'PLUS'),
@@ -174,6 +196,17 @@ class Lexer:
                         'LESS_EQUAL': TokenType.LESS_EQUAL,
                         'GREATER_EQUAL': TokenType.GREATER_EQUAL,
                         'ASSIGN': TokenType.ASSIGN,
+                        'PLUS_ASSIGN': TokenType.PLUS_ASSIGN,
+                        'MINUS_ASSIGN': TokenType.MINUS_ASSIGN,
+                        'MULTIPLY_ASSIGN': TokenType.MULTIPLY_ASSIGN,
+                        'DIVIDE_ASSIGN': TokenType.DIVIDE_ASSIGN,
+                        'REMAINDER_ASSIGN': TokenType.REMAINDER_ASSIGN,
+                        'AMPERSAND_ASSIGN': TokenType.AMPERSAND_ASSIGN,
+                        'PIPE_ASSIGN': TokenType.PIPE_ASSIGN,
+                        'CARET_ASSIGN': TokenType.CARET_ASSIGN,
+                        'LSHIFT_ASSIGN': TokenType.LSHIFT_ASSIGN,
+                        'RSHIFT_ASSIGN': TokenType.RSHIFT_ASSIGN,
+                        'INCREMENT': TokenType.INCREMENT,
                     }
                     return Token(token_type_map[Token_type])
         return None
