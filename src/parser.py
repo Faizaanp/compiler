@@ -129,7 +129,28 @@ class Assignment:
     left : 'Expression'
     right: 'Expression'
 
-Expression = typing.Union[Constant, UnaryExpression, BinaryExpression, Variable, Assignment]
+@dataclass
+class CompoundAssignment:
+    operator: BinaryOp
+    left : 'Expression'
+    right: 'Expression'
+
+@dataclass
+class Prefixop:
+    operator: str
+    operand: 'Expression'
+
+@dataclass
+class Postfixop:
+    operator: str
+    operand: 'Expression'
+
+Expression = typing.Union[
+    Constant, UnaryExpression, 
+    BinaryExpression, Variable, 
+    Assignment, CompoundAssignment, 
+    Prefixop, Postfixop
+    ]
 
 @dataclass
 class Return:
@@ -165,7 +186,7 @@ class Function:
     body: typing.List[BlockItem]
 
 @dataclass
-class program:
+class Program:
     functions: 'Function'
 
 
@@ -211,7 +232,11 @@ class parser:
             return 25
         elif token_type == TokenType.LOGICAL_OR:
             return 20
-        elif token_type == TokenType.ASSIGN:
+        elif token_type in [TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
+                        TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
+                        TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
+                        TokenType.PIPE_ASSIGN, TokenType.CARET_ASSIGN,
+                        TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN]:
             return 1
         else:
             return 0
@@ -231,19 +256,20 @@ class parser:
         self.position += 1
         return token
 
-    def parse_statement(self) -> Return:
-        self.expect_token(TokenType.RETURN)
-        exp = self.parse_expression()
-        self.expect_token(TokenType.SEMICOLON)
-        return Return(exp=exp)
-
     def parse_factor(self) -> Expression:
         next_token = self.peek()
         
         if next_token is None:
             raise Exception("Expected expression, got end of input")
-        
-        if next_token.type == TokenType.CONSTANT:
+        if next_token.type == TokenType.INCREMENT:
+            self.advance()
+            inner_exp = self.parse_factor()
+            return Prefixop(operator='++', operand=inner_exp)
+        elif next_token.type == TokenType.DECREMENT:
+            self.advance()
+            inner_exp = self.parse_factor()
+            return Prefixop(operator='--', operand=inner_exp)
+        elif next_token.type == TokenType.CONSTANT:
             return self.parse_constant()
         elif next_token.type == TokenType.IDENTIFIER:
             ident_token = self.advance()
@@ -261,7 +287,7 @@ class parser:
             raise Exception(f"Expected expression, got {next_token.type}")
     
     def parse_expression(self, min_precedence: int = 0) -> Expression:
-        left_exp = self.parse_factor()
+        left_exp = self.parse_postfix_or_factor()
         next_token = self.peek()
 
         while (
@@ -276,14 +302,40 @@ class parser:
                 TokenType.EQUALS_TO, TokenType.NOT_EQUALS,
                 TokenType.LESS_THAN, TokenType.GREATER_THAN,
                 TokenType.LESS_EQUAL, TokenType.GREATER_EQUAL,
-                TokenType.ASSIGN
+                TokenType.ASSIGN,
+                TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
+                TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
+                TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
+                TokenType.PIPE_ASSIGN, TokenType.CARET_ASSIGN,
+                TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN
                 ] and self.precedence(next_token.type) >= min_precedence
-        ): 
-
+        ):
             if next_token.type == TokenType.ASSIGN:
                 self.advance()
                 right_exp = self.parse_expression(self.precedence(next_token.type))
                 left_exp = Assignment(left=left_exp, right=right_exp)
+            elif next_token.type in [TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
+                                      TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
+                                      TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
+                                      TokenType.PIPE_ASSIGN, TokenType.CARET_ASSIGN,
+                                      TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN]:
+                op_token = self.advance()
+                right_exp = self.parse_expression(self.precedence(next_token.type))
+                
+                compound_op_map = {
+                    TokenType.PLUS_ASSIGN: Add(),
+                    TokenType.MINUS_ASSIGN: Subtract(),
+                    TokenType.MULTIPLY_ASSIGN: Multiply(),
+                    TokenType.DIVIDE_ASSIGN: Divide(),
+                    TokenType.REMAINDER_ASSIGN: Remainder(),
+                    TokenType.AMPERSAND_ASSIGN: BitwiseAnd(),
+                    TokenType.PIPE_ASSIGN: BitwiseOr(),
+                    TokenType.CARET_ASSIGN: BitwiseXor(),
+                    TokenType.LSHIFT_ASSIGN: LeftShift(),
+                    TokenType.RSHIFT_ASSIGN: RightShift(),
+                }
+                binary_op = compound_op_map[op_token.type]
+                left_exp = CompoundAssignment(operator=binary_op, left=left_exp, right=right_exp)
             else:
                 operator = self.parse_binop()
                 right_exp = self.parse_expression(self.precedence(next_token.type) + 1)
@@ -387,10 +439,10 @@ class parser:
         self.expect_token(TokenType.CLOSE_BRACE)
         return Function(name=name_token.value, body=body)
     
-    def parse_program(self) -> program:
+    def parse_program(self) -> Program:
         function = self.parse_function()
         self.expect_token(TokenType.EOF)
-        return program(functions=function)
+        return Program(functions=function)
     
     def parse_declaration(self) -> Declaration:
         self.expect_token(TokenType.INT)
@@ -428,11 +480,23 @@ class parser:
             statement = self.parse_statement()
             return BlockItemStatement(statement=statement)
     
+    def parse_postfix_or_factor(self) -> Expression:
+        exp = self.parse_factor()
+        next_token = self.peek()
+        
+        if next_token and next_token.type == TokenType.INCREMENT:
+            self.advance()
+            return Postfixop(operator='++', operand=exp)
+        elif next_token and next_token.type == TokenType.DECREMENT:
+            self.advance()
+            return Postfixop(operator='--', operand=exp)
+        
+        return exp
 
 def pretty_print_ast(node, indent: int =0):
     prefix = ' ' * indent
     
-    if isinstance(node, program):
+    if isinstance(node, Program):
         return f"{prefix}Program:\n{pretty_print_ast(node.functions, indent + 2)}"
     elif isinstance(node, Function):
         result = f"{prefix}Function: {node.name}\n"
@@ -510,6 +574,52 @@ def pretty_print_ast(node, indent: int =0):
         return (f"{prefix}Binary ({op_name}):\n"
                 f"{pretty_print_ast(node.left, indent + 2)}\n" 
                 f"{pretty_print_ast(node.right, indent + 2)}")
+    elif isinstance(node, CompoundAssignment):
+        if isinstance(node.operator, Add):
+            op_name = "Add"
+        elif isinstance(node.operator, Subtract):
+            op_name = "Subtract"
+        elif isinstance(node.operator, Multiply):
+            op_name = "Multiply"
+        elif isinstance(node.operator, Divide):
+            op_name = "Divide"
+        elif isinstance(node.operator, Remainder):
+            op_name = "Remainder"
+        elif isinstance(node.operator, BitwiseAnd):
+            op_name = "BitwiseAnd"
+        elif isinstance(node.operator, BitwiseOr):
+            op_name = "BitwiseOr"
+        elif isinstance(node.operator, BitwiseXor):
+            op_name = "BitwiseXor"
+        elif isinstance(node.operator, LeftShift):
+            op_name = "LeftShift"
+        elif isinstance(node.operator, RightShift):
+            op_name = "RightShift"
+        elif isinstance(node.operator, LogicalAnd):
+            op_name = "LogicalAnd"
+        elif isinstance(node.operator, LogicalOr):
+            op_name = "LogicalOr"
+        elif isinstance(node.operator, Equal):
+            op_name = "Equal"
+        elif isinstance(node.operator, NotEqual):
+            op_name = "NotEqual"
+        elif isinstance(node.operator, LessThan):
+            op_name = "LessThan"
+        elif isinstance(node.operator, GreaterThan):
+            op_name = "GreaterThan"
+        elif isinstance(node.operator, LessOrEqual):
+            op_name = "LessOrEqual"
+        elif isinstance(node.operator, GreaterOrEqual):
+            op_name = "GreaterOrEqual"
+        else:
+            op_name = "UnknownOp"
+        return (f"{prefix}CompoundAssignment ({op_name}):\n"
+                f"{pretty_print_ast(node.left, indent + 2)}\n"
+                f"{pretty_print_ast(node.right, indent + 2)}")
+    elif isinstance(node, Prefixop):
+        return f"{prefix}PrefixOp ({node.operator}):\n{pretty_print_ast(node.operand, indent + 2)}"
+    elif isinstance(node, Postfixop):
+        return f"{prefix}PostfixOp ({node.operator}):\n{pretty_print_ast(node.operand, indent + 2)}"
     return f"{prefix}{node}"
 
 def parse(tokens):
