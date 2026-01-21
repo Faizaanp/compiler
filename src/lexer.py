@@ -62,6 +62,11 @@ class TokenType(Enum):
     RSHIFT_ASSIGN = auto()
     INCREMENT = auto()
 
+    IF = auto()
+    ELSE = auto()
+    QUESTION = auto()
+    COLON = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -81,6 +86,10 @@ class Lexer:
         'int': TokenType.INT,
         'return': TokenType.RETURN,
         'void': TokenType.VOID,
+        'if': TokenType.IF,
+        'else': TokenType.ELSE,
+        '?': TokenType.QUESTION,
+        ':': TokenType.COLON,
     }
 
     TOKEN_PATTERNS = [
@@ -116,6 +125,8 @@ class Lexer:
         (r'&', 'AMPERSAND'),
         (r'\^', 'CARET'),
         (r'\|', 'PIPE'),
+        (r'\?', 'QUESTION'),
+        (r':', 'COLON'),
         (r'[a-zA-Z_]\w*', 'IDENTIFIER_OR_KEYWORD'),
         (r'[0-9]+', 'CONSTANT'),
         (r'\(', 'OPEN_PAREN'),
@@ -207,6 +218,8 @@ class Lexer:
                         'LSHIFT_ASSIGN': TokenType.LSHIFT_ASSIGN,
                         'RSHIFT_ASSIGN': TokenType.RSHIFT_ASSIGN,
                         'INCREMENT': TokenType.INCREMENT,
+                        'QUESTION': TokenType.QUESTION,
+                        'COLON': TokenType.COLON,
                     }
                     return Token(token_type_map[Token_type])
         return None
