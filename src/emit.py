@@ -100,6 +100,8 @@ def emit_instruction(instruction: codegen.instruction) -> str:
         return f"{instruction.name}:"
     elif isinstance(instruction, codegen.Jump):
         return f"    jmp {instruction.label}"
+    elif isinstance(instruction, codegen.Goto):
+        return f"    jmp {instruction.label}"
     elif isinstance(instruction, codegen.JumpIfZero):
         return f"    jz {instruction.label}"
     elif isinstance(instruction, codegen.JumpIfNotZero):

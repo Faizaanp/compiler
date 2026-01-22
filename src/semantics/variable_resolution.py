@@ -7,7 +7,8 @@ import typing
 from parser import (
     Program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
     Statement, Return, ExpressionStatement, Null,
-    Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop
+    Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop,
+    If, ConditionalExpression, Goto, GotoLabel
 )
 
 temp_var_counter = 0
@@ -75,6 +76,15 @@ def resolve_expression(exp: Expression, var_map: dict) -> Expression:
             operator=exp.operator,
             operand=resolve_expression(exp.operand, var_map)
         )
+    elif isinstance(exp, ConditionalExpression):
+        resolved_condition = resolve_expression(exp.condition, var_map)
+        resolved_true = resolve_expression(exp.true_expr, var_map)
+        resolved_false = resolve_expression(exp.false_expr, var_map)
+        return ConditionalExpression(
+            condition=resolved_condition,
+            true_expr=resolved_true,
+            false_expr=resolved_false
+        )
     else:
         raise Exception(f"Unknown expression type: {exp}")
 
@@ -99,6 +109,18 @@ def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
         return ExpressionStatement(exp=new_expr)
     elif isinstance(stmt, Null):
         return stmt
+    elif isinstance(stmt, If):
+        resolved_condition = resolve_expression(stmt.condition, var_map)
+        resolved_then = resolve_statement(stmt.then_branch, var_map)
+        resolved_else = None
+        if stmt.else_branch is not None:
+            resolved_else = resolve_statement(stmt.else_branch, var_map)
+        return If(condition=resolved_condition, then_branch=resolved_then, else_branch=resolved_else)
+    elif isinstance(stmt, Goto):
+        return stmt
+    elif isinstance(stmt, GotoLabel):
+        resolved_stmt = resolve_statement(stmt.statement, var_map)
+        return GotoLabel(name=stmt.name, statement=resolved_stmt)
     else:
         raise Exception(f"Unknown statement type: {stmt}")
 

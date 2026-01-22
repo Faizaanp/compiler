@@ -145,11 +145,17 @@ class Postfixop:
     operator: str
     operand: 'Expression'
 
+@dataclass
+class ConditionalExpression:
+    condition: 'Expression'
+    true_expr: 'Expression'
+    false_expr: 'Expression'
+
 Expression = typing.Union[
     Constant, UnaryExpression, 
     BinaryExpression, Variable, 
     Assignment, CompoundAssignment, 
-    Prefixop, Postfixop
+    Prefixop, Postfixop, ConditionalExpression
     ]
 
 @dataclass
@@ -163,7 +169,22 @@ class ExpressionStatement:
 class Null:
     pass
 
-Statement = typing.Union[Return, ExpressionStatement, Null]
+@dataclass
+class If:
+    condition: 'Expression'
+    then_branch: 'Statement'
+    else_branch: typing.Optional['Statement'] = None
+
+@dataclass
+class GotoLabel:
+    name: str
+    statement: "Statement"
+
+@dataclass
+class Goto:
+    label: str
+
+Statement = typing.Union[Return, ExpressionStatement, Null, If, GotoLabel, Goto]
 
 @dataclass
 class Declaration:
@@ -232,6 +253,8 @@ class parser:
             return 25
         elif token_type == TokenType.LOGICAL_OR:
             return 20
+        elif token_type == TokenType.QUESTION:
+            return 3
         elif token_type in [TokenType.ASSIGN, TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
                         TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
                         TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
@@ -307,13 +330,20 @@ class parser:
                 TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
                 TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
                 TokenType.PIPE_ASSIGN, TokenType.CARET_ASSIGN,
-                TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN
+                TokenType.LSHIFT_ASSIGN, TokenType.RSHIFT_ASSIGN,
+                TokenType.QUESTION
                 ] and self.precedence(next_token.type) >= min_precedence
         ):
             if next_token.type == TokenType.ASSIGN:
                 self.advance()
                 right_exp = self.parse_expression(self.precedence(next_token.type))
                 left_exp = Assignment(left=left_exp, right=right_exp)
+            elif next_token.type == TokenType.QUESTION:
+                self.advance()
+                true_exp = self.parse_expression(self.precedence(next_token.type))
+                self.expect_token(TokenType.COLON)
+                false_exp = self.parse_expression(self.precedence(next_token.type))
+                left_exp = ConditionalExpression(condition=left_exp, true_expr=true_exp, false_expr=false_exp)
             elif next_token.type in [TokenType.PLUS_ASSIGN, TokenType.MINUS_ASSIGN,
                                       TokenType.MULTIPLY_ASSIGN, TokenType.DIVIDE_ASSIGN,
                                       TokenType.REMAINDER_ASSIGN, TokenType.AMPERSAND_ASSIGN,
@@ -462,10 +492,35 @@ class parser:
             exp = self.parse_expression()
             self.expect_token(TokenType.SEMICOLON)
             return Return(exp=exp)
+        elif next_token.type == TokenType.IF:
+            self.advance()
+            self.expect_token(TokenType.OPEN_PARA)
+            condition = self.parse_expression()
+            self.expect_token(TokenType.CLOSE_PARA)
+            then_branch = self.parse_statement()
+
+            else_branch = None
+            if self.peek() and self.peek().type == TokenType.ELSE:
+                self.advance()
+                else_branch = self.parse_statement()
+            return If(condition=condition, then_branch=then_branch, else_branch=else_branch)
+        elif next_token.type == TokenType.GOTO:
+            self.advance()
+            label_token = self.expect_token(TokenType.IDENTIFIER)
+            self.expect_token(TokenType.SEMICOLON)
+            return Goto(label=label_token.value)
         elif next_token.type == TokenType.SEMICOLON:
             self.advance()
             return Null()
         else:
+            if next_token.type == TokenType.IDENTIFIER:
+                lookahead_pos = self.position + 1
+                if (lookahead_pos < len(self.tokens) and 
+                    self.tokens[lookahead_pos].type == TokenType.COLON):
+                    label_token = self.advance()
+                    self.consume_token(TokenType.COLON)
+                    statement = self.parse_statement()
+                    return GotoLabel(name=label_token.value, statement=statement)
             exp = self.parse_expression()
             self.expect_token(TokenType.SEMICOLON)
             return ExpressionStatement(exp=exp)
@@ -492,6 +547,12 @@ class parser:
             return Postfixop(operator='--', operand=exp)
         
         return exp
+    
+    def parse_conditional_middle(self) -> Expression:
+        self.advance()  
+        true_expr = self.parse_expression(0)
+        self.expect_token(TokenType.COLON)
+        return true_expr
 
 def pretty_print_ast(node, indent: int =0):
     prefix = ' ' * indent
@@ -620,6 +681,17 @@ def pretty_print_ast(node, indent: int =0):
         return f"{prefix}PrefixOp ({node.operator}):\n{pretty_print_ast(node.operand, indent + 2)}"
     elif isinstance(node, Postfixop):
         return f"{prefix}PostfixOp ({node.operator}):\n{pretty_print_ast(node.operand, indent + 2)}"
+    elif isinstance(node, ConditionalExpression):
+        return (f"{prefix}ConditionalExpression:\n"
+                f"{pretty_print_ast(node.condition, indent + 2)}\n"
+                f"{pretty_print_ast(node.true_expr, indent + 2)}\n"
+                f"{pretty_print_ast(node.false_expr, indent + 2)}")
+    elif isinstance(node, If):
+        result = f"{prefix}If:\n{pretty_print_ast(node.condition, indent + 2)}\n"
+        result += f"{prefix}Then:\n{pretty_print_ast(node.then_branch, indent + 2)}\n"
+        if node.else_branch:
+            result += f"{prefix}Else:\n{pretty_print_ast(node.else_branch, indent + 2)}\n"
+        return result.strip()
     return f"{prefix}{node}"
 
 def parse(tokens):

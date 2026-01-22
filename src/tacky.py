@@ -139,7 +139,11 @@ class Jump:
     condition: str
     src: typing.Optional[Val] = None
 
-Statement = typing.Union[Return, UnaryOperation, BinaryOperation, Label, Jump]
+@dataclass
+class Goto:
+    label: str
+
+Statement = typing.Union[Return, UnaryOperation, BinaryOperation, Label, Jump, Goto]
 
 @dataclass
 class Function:
@@ -233,6 +237,7 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
     from parser import CompoundAssignment as ASTCompoundAssign
     from parser import Prefixop as ASTPrefix
     from parser import Postfixop as ASTPostfix
+    from parser import ConditionalExpression as ASTConditionalExpression
 
     if isinstance(exp, ASTConstant):
         return Constant(value=exp.value)
@@ -356,6 +361,7 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
             # end_label
             statements.append(Label(name=end_label))
             return dst
+
         else:
             left = emit_tacky_exp(exp.left, statements)
             right = emit_tacky_exp(exp.right, statements)
@@ -364,6 +370,22 @@ def emit_tacky_exp(exp, statements: typing.List[Statement]) -> Val:
             tacky_op = convert_binary_operator(exp.operator)
             statements.append(BinaryOperation(operator=tacky_op, left=left, right=right, dest=dst))
             return dst
+    
+    elif isinstance(exp, ASTConditionalExpression):
+        condition = emit_tacky_exp(exp.condition, statements)
+        false_label = make_new_label()
+        end_label = make_new_label()
+        statements.append(Jump(condition='jz', label=false_label, src=condition))
+        true_val = emit_tacky_exp(exp.true_expr, statements)
+        result = Variable(name=make_new_temp_var())
+        statements.append(BinaryOperation(operator=Add(), left=true_val, right=Constant(0), dest=result))
+        statements.append(Jump(condition='jmp', label=end_label))
+        statements.append(Label(name=false_label))
+        false_val = emit_tacky_exp(exp.false_expr, statements)
+        statements.append(BinaryOperation(operator=Add(), left=false_val, right=Constant(0), dest=result))
+        statements.append(Label(name=end_label))
+        return result
+    
     else:
         raise ValueError(f"Unknown expression type: {type(exp)}")
     
@@ -387,6 +409,9 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     from parser import Return as ASTReturn
     from parser import ExpressionStatement as ASTExpressionStatement
     from parser import Null as ASTNull
+    from parser import If as ASTIf
+    from parser import Goto as ASTGoto
+    from parser import GotoLabel as ASTGotoLabel
 
     if isinstance(stmt, ASTReturn):
         ret_exp = emit_tacky_exp(stmt.exp, statements)
@@ -394,7 +419,24 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     elif isinstance(stmt, ASTExpressionStatement):
         emit_tacky_exp(stmt.exp, statements)
     elif isinstance(stmt, ASTNull):
-        pass    
+        pass
+    elif isinstance(stmt, ASTIf):
+        condition_val = emit_tacky_exp(stmt.condition, statements)
+        else_label = make_new_label() if stmt.else_branch else None
+        end_label = make_new_label()
+        jump_target = else_label if stmt.else_branch else end_label
+        statements.append(Jump(condition='jz', label=jump_target, src=condition_val))
+        emit_tacky_statement(stmt.then_branch, statements)
+        if stmt.else_branch:
+            statements.append(Jump(condition='jmp', label=end_label))
+            statements.append(Label(name=else_label))
+            emit_tacky_statement(stmt.else_branch, statements)
+        statements.append(Label(name=end_label))
+    elif isinstance(stmt, ASTGoto):
+        statements.append(Goto(label=stmt.label))
+    elif isinstance(stmt, ASTGotoLabel):
+        statements.append(Label(name=stmt.name))
+        emit_tacky_statement(stmt.statement, statements)
     else:
         raise ValueError(f"Unknown statement type: {type(stmt)}")
     
@@ -490,6 +532,12 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
                 f"{pretty_print_tacky_ast(node.left, indent + 2)} , "
                 f"{pretty_print_tacky_ast(node.right, indent + 2)} -> "
                 f"{pretty_print_tacky_ast(node.dest, indent + 2)}")
+    elif isinstance(node, Label):
+        return f"{prefix}Label: {node.name}"
+    elif isinstance(node, Goto):
+        return f"{prefix}Goto: {node.label}"
+    elif isinstance(node, Jump):
+        return f"{prefix}Jump"
     return f"{prefix}{node}"
 
 def emit_tacky(ast):
