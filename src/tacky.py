@@ -139,7 +139,11 @@ class Jump:
     condition: str
     src: typing.Optional[Val] = None
 
-Statement = typing.Union[Return, UnaryOperation, BinaryOperation, Label, Jump]
+@dataclass
+class Goto:
+    label: str
+
+Statement = typing.Union[Return, UnaryOperation, BinaryOperation, Label, Jump, Goto]
 
 @dataclass
 class Function:
@@ -406,6 +410,8 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     from parser import ExpressionStatement as ASTExpressionStatement
     from parser import Null as ASTNull
     from parser import If as ASTIf
+    from parser import Goto as ASTGoto
+    from parser import GotoLabel as ASTGotoLabel
 
     if isinstance(stmt, ASTReturn):
         ret_exp = emit_tacky_exp(stmt.exp, statements)
@@ -426,6 +432,11 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
             statements.append(Label(name=else_label))
             emit_tacky_statement(stmt.else_branch, statements)
         statements.append(Label(name=end_label))
+    elif isinstance(stmt, ASTGoto):
+        statements.append(Goto(label=stmt.label))
+    elif isinstance(stmt, ASTGotoLabel):
+        statements.append(Label(name=stmt.name))
+        emit_tacky_statement(stmt.statement, statements)
     else:
         raise ValueError(f"Unknown statement type: {type(stmt)}")
     
@@ -521,6 +532,12 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
                 f"{pretty_print_tacky_ast(node.left, indent + 2)} , "
                 f"{pretty_print_tacky_ast(node.right, indent + 2)} -> "
                 f"{pretty_print_tacky_ast(node.dest, indent + 2)}")
+    elif isinstance(node, Label):
+        return f"{prefix}Label: {node.name}"
+    elif isinstance(node, Goto):
+        return f"{prefix}Goto: {node.label}"
+    elif isinstance(node, Jump):
+        return f"{prefix}Jump"
     return f"{prefix}{node}"
 
 def emit_tacky(ast):

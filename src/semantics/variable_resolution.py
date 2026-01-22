@@ -8,7 +8,7 @@ from parser import (
     Program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
     Statement, Return, ExpressionStatement, Null,
     Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop,
-    If, ConditionalExpression
+    If, ConditionalExpression, Goto, GotoLabel
 )
 
 temp_var_counter = 0
@@ -116,6 +116,11 @@ def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
         if stmt.else_branch is not None:
             resolved_else = resolve_statement(stmt.else_branch, var_map)
         return If(condition=resolved_condition, then_branch=resolved_then, else_branch=resolved_else)
+    elif isinstance(stmt, Goto):
+        return stmt
+    elif isinstance(stmt, GotoLabel):
+        resolved_stmt = resolve_statement(stmt.statement, var_map)
+        return GotoLabel(name=stmt.name, statement=resolved_stmt)
     else:
         raise Exception(f"Unknown statement type: {stmt}")
 

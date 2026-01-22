@@ -64,6 +64,7 @@ class TokenType(Enum):
 
     IF = auto()
     ELSE = auto()
+    GOTO = auto()
     QUESTION = auto()
     COLON = auto()
 
@@ -88,6 +89,7 @@ class Lexer:
         'void': TokenType.VOID,
         'if': TokenType.IF,
         'else': TokenType.ELSE,
+        'goto': TokenType.GOTO,
         '?': TokenType.QUESTION,
         ':': TokenType.COLON,
     }

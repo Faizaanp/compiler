@@ -175,7 +175,16 @@ class If:
     then_branch: 'Statement'
     else_branch: typing.Optional['Statement'] = None
 
-Statement = typing.Union[Return, ExpressionStatement, Null, If]
+@dataclass
+class GotoLabel:
+    name: str
+    statement: "Statement"
+
+@dataclass
+class Goto:
+    label: str
+
+Statement = typing.Union[Return, ExpressionStatement, Null, If, GotoLabel, Goto]
 
 @dataclass
 class Declaration:
@@ -495,10 +504,23 @@ class parser:
                 self.advance()
                 else_branch = self.parse_statement()
             return If(condition=condition, then_branch=then_branch, else_branch=else_branch)
+        elif next_token.type == TokenType.GOTO:
+            self.advance()
+            label_token = self.expect_token(TokenType.IDENTIFIER)
+            self.expect_token(TokenType.SEMICOLON)
+            return Goto(label=label_token.value)
         elif next_token.type == TokenType.SEMICOLON:
             self.advance()
             return Null()
         else:
+            if next_token.type == TokenType.IDENTIFIER:
+                lookahead_pos = self.position + 1
+                if (lookahead_pos < len(self.tokens) and 
+                    self.tokens[lookahead_pos].type == TokenType.COLON):
+                    label_token = self.advance()
+                    self.consume_token(TokenType.COLON)
+                    statement = self.parse_statement()
+                    return GotoLabel(name=label_token.value, statement=statement)
             exp = self.parse_expression()
             self.expect_token(TokenType.SEMICOLON)
             return ExpressionStatement(exp=exp)

@@ -112,7 +112,20 @@ def main():
         if args.validate:
             try:
                 from semantics.variable_resolution import validate_ast
-                validated_ast = validate_ast(ast)
+                from semantics.label_resolutuon import resolve_labels_in_program
+
+                try:
+                    validated_ast = validate_ast(ast)
+                except Exception as e:
+                    print(f"Variable resolution failed: {e}", file=sys.stderr)
+                    preprocessed_file.unlink(missing_ok=True)
+                    return 1
+                try:
+                    validated_ast = resolve_labels_in_program(validated_ast)
+                except Exception as e:
+                    print(f"Label resolution failed: {e}", file=sys.stderr)
+                    preprocessed_file.unlink(missing_ok=True)
+                    return 1
                 if args.debug:
                     from parser import pretty_print_ast
                     print(pretty_print_ast(validated_ast))
@@ -139,7 +152,9 @@ def main():
         # Step 4: Generate assembly
         try:
             from semantics.variable_resolution import validate_ast
+            from semantics.label_resolutuon import resolve_labels_in_program
             validated_ast = validate_ast(ast)
+            validated_ast = resolve_labels_in_program(validated_ast)
             tacky_program = emit_tacky(validated_ast)
             assembly = generate_assembly(tacky_program)
         except Exception as e:

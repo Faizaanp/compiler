@@ -166,6 +166,10 @@ class JumpIfNotZero:
     label: str
 
 @dataclass
+class Goto:
+    label: str
+
+@dataclass
 class AsmLabel:
     name: str
 
@@ -176,7 +180,7 @@ class Test:
 instruction = typing.Union[
     Mov, Ret, Unary, AllocateStack, 
     Binary, Idiv, Cdq, Cmp, Jump, JumpIfZero, 
-    JumpIfNotZero, AsmLabel, Test
+    JumpIfNotZero, Goto, AsmLabel, Test
 ]
 
 @dataclass 
@@ -306,6 +310,8 @@ def convert_tacky_statement(statement: tacky.Statement) -> typing.List[instructi
             ]
     elif isinstance(statement, tacky.Label):
         return [AsmLabel(name=statement.name)]
+    elif isinstance(statement, tacky.Goto):
+        return [Goto(label=statement.label)]
     elif isinstance(statement, tacky.Jump):
         if statement.condition == 'jmp':
             return [Jump(label=statement.label)]
