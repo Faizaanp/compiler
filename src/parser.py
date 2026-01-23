@@ -184,7 +184,15 @@ class GotoLabel:
 class Goto:
     label: str
 
-Statement = typing.Union[Return, ExpressionStatement, Null, If, GotoLabel, Goto]
+@dataclass
+class Block:
+    items: typing.List['BlockItem']
+
+@dataclass
+class Compound:
+    items: Block
+
+Statement = typing.Union[Return, ExpressionStatement, Null, If, GotoLabel, Goto, Compound]
 
 @dataclass
 class Declaration:
@@ -204,7 +212,7 @@ BlockItem = typing.Union[BlockItemStatement, BlockItemDeclaration]
 @dataclass
 class Function:
     name: str
-    body: typing.List[BlockItem]
+    body: Block
 
 @dataclass
 class Program:
@@ -454,19 +462,22 @@ class parser:
         const_token = self.expect_token(TokenType.CONSTANT)
         return Constant(value=int(const_token.value))
 
+    def parse_block(self) -> Block:
+        self.expect_token(TokenType.OPEN_BRACE)
+        items = []
+        while self.peek() and self.peek().type != TokenType.CLOSE_BRACE:
+            block_item = self.parse_block_item()
+            items.append(block_item)
+        self.expect_token(TokenType.CLOSE_BRACE)
+        return Block(items=items)
+
     def parse_function(self) -> Function:
         self.expect_token(TokenType.INT)
         name_token = self.expect_token(TokenType.IDENTIFIER)
         self.expect_token(TokenType.OPEN_PARA)
         self.expect_token(TokenType.VOID)
         self.expect_token(TokenType.CLOSE_PARA)
-        self.expect_token(TokenType.OPEN_BRACE)
-        body = []
-        while self.peek() and self.peek().type != TokenType.CLOSE_BRACE:
-            block_item = self.parse_block_item()
-            body.append(block_item)
-
-        self.expect_token(TokenType.CLOSE_BRACE)
+        body = self.parse_block()
         return Function(name=name_token.value, body=body)
     
     def parse_program(self) -> Program:
@@ -512,6 +523,9 @@ class parser:
         elif next_token.type == TokenType.SEMICOLON:
             self.advance()
             return Null()
+        elif next_token.type == TokenType.OPEN_BRACE:
+            block = self.parse_block()
+            return Compound(items=block)
         else:
             if next_token.type == TokenType.IDENTIFIER:
                 lookahead_pos = self.position + 1
@@ -561,9 +575,17 @@ def pretty_print_ast(node, indent: int =0):
         return f"{prefix}Program:\n{pretty_print_ast(node.functions, indent + 2)}"
     elif isinstance(node, Function):
         result = f"{prefix}Function: {node.name}\n"
-        for item in node.body:
-            result += pretty_print_ast(item, indent + 2) + "\n"
+        result += pretty_print_ast(node.body, indent + 2)
         return result.strip()
+    elif isinstance(node, Block):
+        result = ""
+        for item in node.items:
+            result += pretty_print_ast(item, indent) + "\n"
+        return result.strip()
+    elif isinstance(node, Compound):
+        result = f"{prefix}Compound:\n"
+        result += pretty_print_ast(node.items, indent + 2)
+        return result
     elif isinstance(node, BlockItemStatement):
         return f"{prefix}S:\n{pretty_print_ast(node.statement, indent + 2)}"
     elif isinstance(node, BlockItemDeclaration):
