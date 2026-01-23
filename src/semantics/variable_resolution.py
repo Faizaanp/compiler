@@ -1,5 +1,5 @@
 """
-This modeule perform variable resolution and semantic analysis.
+This modeule perform variable resolution and semantic analysis with scopping.
 """
 
 import typing
@@ -8,7 +8,7 @@ from parser import (
     Program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
     Statement, Return, ExpressionStatement, Null,
     Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop,
-    If, ConditionalExpression, Goto, GotoLabel
+    If, ConditionalExpression, Goto, GotoLabel, Compound, Block
 )
 
 temp_var_counter = 0
@@ -19,13 +19,21 @@ def generate_temp_var(original_name: str) -> str:
     temp_var_counter += 1
     return temp_var_name
 
+def copy_var_map(var_map: dict) -> dict:
+    #mark all var as not from current scope
+    new_map = {}
+    for key, (unique_name, _) in var_map.items():
+        new_map[key] = (unique_name, False)
+    return new_map
+
 def resolve_expression(exp: Expression, var_map: dict) -> Expression:
     if isinstance(exp, Constant):
         return exp
     elif isinstance(exp, Variable):
         if exp.name not in var_map:
             raise Exception(f"Variable '{exp.name}' used before declaration.")
-        return Variable(name=var_map[exp.name])
+        unique_name, _ = var_map[exp.name]  
+        return Variable(name=unique_name)
     elif isinstance(exp, UnaryExpression):
         return UnaryExpression(
             operator=exp.operator,
@@ -42,8 +50,9 @@ def resolve_expression(exp: Expression, var_map: dict) -> Expression:
             raise Exception("Invalid lvalue in assignment")
         if exp.left.name not in var_map:
             raise Exception(f"Variable '{exp.left.name}' used before declaration.")
+        unique_name, _ = var_map[exp.left.name]
         return Assignment(
-            left=Variable(name=var_map[exp.left.name]),
+            left=Variable(name=unique_name),
             right=resolve_expression(exp.right, var_map)
         )
     elif isinstance(exp, CompoundAssignment):
@@ -90,15 +99,26 @@ def resolve_expression(exp: Expression, var_map: dict) -> Expression:
 
 def resolve_declaration(decl: Declaration, var_map: dict) -> Declaration:
     if decl.name in var_map:
-        raise Exception(f"Variable '{decl.name}' already declared.")
+        _, from_current_scope = var_map[decl.name]
+        if from_current_scope:
+            raise Exception(f"Variable '{decl.name}' redeclared in the same scope.")
+        else:
+            pass
     temp_name = generate_temp_var(decl.name)
-    var_map[decl.name] = temp_name
+    var_map[decl.name] = (temp_name, True)
 
     new_initializer = None
     if decl.initializer is not None:
         new_initializer = resolve_expression(decl.initializer, var_map)
     
     return Declaration(name=temp_name, initializer=new_initializer)
+
+def resolve_block(block: Block, var_map: dict) -> Block:
+    resolved_items = []
+    for item in block.items:
+        resolved_item = resolve_block_item(item, var_map)
+        resolved_items.append(resolved_item)
+    return Block(items=resolved_items)
 
 def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
     if isinstance(stmt, Return):
@@ -121,6 +141,10 @@ def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
     elif isinstance(stmt, GotoLabel):
         resolved_stmt = resolve_statement(stmt.statement, var_map)
         return GotoLabel(name=stmt.name, statement=resolved_stmt)
+    elif isinstance(stmt, Compound):
+        new_var_map = copy_var_map(var_map)
+        resolved_block = resolve_block(stmt.items, new_var_map)
+        return Compound(items=resolved_block)
     else:
         raise Exception(f"Unknown statement type: {stmt}")
 
@@ -136,11 +160,8 @@ def resolve_block_item(item: typing.Union[BlockItemStatement, BlockItemDeclarati
     
 def resolve_function(func: Function) -> Function:
     var_map = {}
-    new_body = []
-    for item in func.body:
-        new_item = resolve_block_item(item, var_map)
-        new_body.append(new_item)
-    return Function(name=func.name, body=new_body)
+    resolved_block = resolve_block(func.body, var_map)
+    return Function(name=func.name, body=resolved_block)
 
 def resolve_program(prog: Program) -> Program:
     # prog.functions is a single Function, not a list

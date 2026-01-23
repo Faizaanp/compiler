@@ -53,6 +53,9 @@ A compiler for a subset of C, written in Python. Compiles C source code to x86-6
 - Expression statements
 - Null statements (`;`)
 - Return statements
+- If/else statements and ternary conditionals (`?:`)
+- Goto with labeled statements
+- Compound statements (`{ ... }`) with lexical scoping and variable shadowing
 - Single function programs (`int main(void)`)
 
 ### Compiler Stages

@@ -393,11 +393,13 @@ def emit_tacky_return(ret_node, statements: typing.List[Statement]):
     ret_exp = emit_tacky_exp(ret_node.exp, statements)
     statements.append(Return(exp=ret_exp))
 
+def emit_tacky_block(block_node, statements: typing.List[Statement]) -> None:
+    for item in block_node.items:
+        emit_tacky_block_item(item, statements)
+
 def emit_tacky_function(func_node) -> Function:
     statements: typing.List[Statement] = []
-
-    for item in func_node.body:
-        emit_tacky_block_item(item, statements)
+    emit_tacky_block(func_node.body, statements)
     statements.append(Return(exp=Constant(0))) 
     return Function(name=func_node.name, body=statements)
 
@@ -412,6 +414,7 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     from parser import If as ASTIf
     from parser import Goto as ASTGoto
     from parser import GotoLabel as ASTGotoLabel
+    from parser import Compound as ASTCompound
 
     if isinstance(stmt, ASTReturn):
         ret_exp = emit_tacky_exp(stmt.exp, statements)
@@ -437,6 +440,8 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     elif isinstance(stmt, ASTGotoLabel):
         statements.append(Label(name=stmt.name))
         emit_tacky_statement(stmt.statement, statements)
+    elif isinstance(stmt, ASTCompound):
+        emit_tacky_block(stmt.items, statements)
     else:
         raise ValueError(f"Unknown statement type: {type(stmt)}")
     
