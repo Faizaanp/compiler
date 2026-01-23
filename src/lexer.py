@@ -68,6 +68,12 @@ class TokenType(Enum):
     QUESTION = auto()
     COLON = auto()
 
+    DO = auto()
+    WHILE = auto()
+    FOR = auto()
+    BREAK = auto()
+    CONTINUE = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -92,6 +98,11 @@ class Lexer:
         'goto': TokenType.GOTO,
         '?': TokenType.QUESTION,
         ':': TokenType.COLON,
+        'do': TokenType.DO,
+        'while': TokenType.WHILE,
+        'for': TokenType.FOR,
+        'break': TokenType.BREAK,
+        'continue': TokenType.CONTINUE,
     }
 
     TOKEN_PATTERNS = [
