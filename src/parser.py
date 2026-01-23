@@ -594,7 +594,7 @@ class parser:
                 init_decl = self.parse_declaration()
                 init = InitDecl(declaration=init_decl)
             else:
-                init_exp = None
+                init_exp = self.parse_optional_expression(TokenType.SEMICOLON)
                 self.expect_token(TokenType.SEMICOLON)
                 init = InitExp(exp=init_exp)
             condition = self.parse_optional_expression(TokenType.SEMICOLON)
