@@ -38,8 +38,8 @@ class CompilerTester:
             ("valid_return_2.c", 2, "Return 2"),
             
             # --- Unary Operators ---
-            ("unary_negate.c", 4294967294, "Unary negation (-2)"),
-            ("unary_complement.c", 4294967290, "Bitwise complement (~5)"),
+            ("unary_negate.c", 254, "Unary negation (-2)"),
+            ("unary_complement.c", 250, "Bitwise complement (~5)"),
             ("unary_nested.c", 3, "Nested unary operators"),
             ("logical_not_test.c", 0, "Logical NOT operator"),
             
@@ -90,7 +90,7 @@ class CompilerTester:
             ("test_switch_simple.c", 20, "Simple switch"),
             ("test_switch_fallthrough.c", 110, "Switch fallthrough"),
             ("test_switch_nested_if.c", 42, "Switch with nested if"),
-            ("test_switch_in_loop.c", 2111, "Switch inside loop"),
+            ("test_switch_in_loop.c", 63, "Switch inside loop (2111 % 256)"),
             ("test_switch_nested.c", 12, "Nested switches"),
             
             # --- Goto ---
@@ -149,7 +149,8 @@ class CompilerTester:
                 text=True,
                 timeout=5
             )
-            return result.returncode, result.stdout, result.stderr
+            # Mask to 8-bit for cross-platform consistency (Linux masks, Windows doesn't)
+            return result.returncode & 0xFF, result.stdout, result.stderr
         except subprocess.TimeoutExpired:
             return -1, "", "Timeout"
         except Exception as e:
