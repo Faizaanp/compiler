@@ -74,6 +74,10 @@ class TokenType(Enum):
     BREAK = auto()
     CONTINUE = auto()
 
+    SWITCH = auto()
+    CASE = auto()
+    DEFAULT = auto()
+
     EOF = auto()
 
 @dataclasses.dataclass
@@ -103,6 +107,9 @@ class Lexer:
         'for': TokenType.FOR,
         'break': TokenType.BREAK,
         'continue': TokenType.CONTINUE,
+        'switch': TokenType.SWITCH,
+        'case': TokenType.CASE,
+        'default': TokenType.DEFAULT,
     }
 
     TOKEN_PATTERNS = [
