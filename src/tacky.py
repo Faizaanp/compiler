@@ -596,7 +596,7 @@ def pretty_print_tacky_ast(node, indent=0) -> str:
     elif isinstance(node, Goto):
         return f"{prefix}Goto: {node.label}"
     elif isinstance(node, Jump):
-        return f"{prefix}Jump"
+        return f"{prefix}Jump(label='{node.label}', condition='{node.condition}')"
     return f"{prefix}{node}"
 
 def emit_tacky(ast):
