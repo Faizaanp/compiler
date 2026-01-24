@@ -48,14 +48,14 @@ A compiler for a subset of C, written in Python. Compiles C source code to x86-6
 - `&=`, `|=`, `^=`, `<<=`, `>>=` (bitwise compound assignment)
 
 ### Language Features
-- Variable declarations (`int x;`, `int y = 5;`)
-- Variable assignments
-- Expression statements
-- Null statements (`;`)
+- Variable declarations and assignments
 - Return statements
 - If/else statements and ternary conditionals (`?:`)
+- Loops: `while`, `do-while`, `for`
+- Break and continue statements
+- Switch statements with case and default labels
 - Goto with labeled statements
-- Compound statements (`{ ... }`) with lexical scoping and variable shadowing
+- Compound statements with lexical scoping
 - Single function programs (`int main(void)`)
 
 ### Compiler Stages
