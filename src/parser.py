@@ -234,11 +234,27 @@ class For:
     body: 'Statement'
     label: str = ""
 
+@dataclass
+class Switch:
+    expression: 'Expression'
+    body: 'Statement'
+    label: str = ""
+
+@dataclass 
+class Case:
+    value: int
+    statement: 'Statement'
+
+@dataclass
+class Default:
+    statement: 'Statement'
+
 Statement = typing.Union[
     Return, ExpressionStatement, Null, 
     If, GotoLabel, Goto, 
     Compound, While, For, Break, 
-    Continue, DoWhile
+    Continue, DoWhile, 
+    Switch, Case, Default
 ]
 
 @dataclass
@@ -618,6 +634,24 @@ class parser:
             self.advance()
             self.expect_token(TokenType.SEMICOLON)
             return Continue()
+        elif next_token.type == TokenType.SWITCH:
+            self.advance()
+            self.expect_token(TokenType.OPEN_PARA)
+            expression = self.parse_expression()
+            self.expect_token(TokenType.CLOSE_PARA)
+            body = self.parse_statement()
+            return Switch(expression=expression, body=body)
+        elif next_token.type == TokenType.CASE:
+            self.advance()
+            value_token = self.expect_token(TokenType.CONSTANT)
+            self.expect_token(TokenType.COLON)
+            statement = self.parse_statement()
+            return Case(value=int(value_token.value), statement=statement)
+        elif next_token.type == TokenType.DEFAULT:
+            self.advance()
+            self.expect_token(TokenType.COLON)
+            statement = self.parse_statement()
+            return Default(statement=statement)
         else:
             if next_token.type == TokenType.IDENTIFIER:
                 lookahead_pos = self.position + 1
