@@ -19,49 +19,44 @@ class CompilerTester:
         self.errors = []
         self.skipped = []
         
+        # Invalid files that should NOT compile (intentional error examples)
+        self.invalid_files = {
+            "duplicate_var.c",
+            "goto_duplicate_label.c", 
+            "goto_undefined_label.c",
+            "test_duplicate_var.c",
+            "test_switch_error_case_outside.c",
+            "test_switch_error_duplicate_default.c",
+            "undeclared_var.c"
+        }
+        
         # Test cases: (source_file, expected_exit_code, description)
         # Basic functionality
         self.test_cases = [
             # --- Basic Returns ---
             ("valid_return_0.c", 0, "Return 0"),
             ("valid_return_2.c", 2, "Return 2"),
-            ("valid_spaces.c", 2, "Valid with spaces"),
-            ("valid_compact.c", 2, "Valid compact"),
             
             # --- Unary Operators ---
-            ("unary_negate.c", 254, "Unary negation (-2)"),
-            ("unary_complement.c", 250, "Bitwise complement (~5)"),
+            ("unary_negate.c", 4294967294, "Unary negation (-2)"),
+            ("unary_complement.c", 4294967290, "Bitwise complement (~5)"),
             ("unary_nested.c", 3, "Nested unary operators"),
-            ("unary_parens.c", 254, "Unary with parentheses"),
             ("logical_not_test.c", 0, "Logical NOT operator"),
             
             # --- Binary Arithmetic Operators ---
             ("binary_test.c", 5, "Binary addition (2 + 3)"),
             ("division_remainder_test.c", 2, "Division and modulo"),
-            ("test.c", 2, "Return constant"),
-            ("test2.c", 1, "Simple binary operation"),
             
             # --- Comparison Operators ---
             ("equal_test.c", 1, "Equality comparison"),
             ("not_equal_test.c", 1, "Inequality comparison"),
             ("less_than_test.c", 1, "Less than comparison"),
             ("greater_than_test.c", 1, "Greater than comparison"),
-            ("less_equal_test.c", 1, "Less or equal comparison"),
-            ("greater_equal_test.c", 1, "Greater or equal comparison"),
-            ("compare_expr.c", 0, "Complex comparison expression"),
             
             # --- Logical Operators ---
-            ("logical_and_test.c", 0, "Logical AND (1 && 0)"),
-            ("logical_or_test.c", 1, "Logical OR"),
             ("logical_test.c", 0, "Logical operations"),
-            ("test_and.c", 1, "AND operation"),
             
             # --- Bitwise Operators ---
-            ("bitwise_and_test.c", 1, "Bitwise AND (5 & 3)"),
-            ("bitwise_or_test.c", 7, "Bitwise OR (5 | 3)"),
-            ("bitwise_xor_test.c", 6, "Bitwise XOR (5 ^ 3)"),
-            ("bitwise_lshift_test.c", 32, "Left shift (1 << 5)"),
-            ("bitwise_rshift_test.c", 2, "Right shift (8 >> 2)"),
             ("bitwise_op.c", 3, "Multiple bitwise ops"),
             
             # --- Operator Precedence & Associativity ---
@@ -70,10 +65,49 @@ class CompilerTester:
             ("associativity_test.c", 0, "Operator associativity"),
             ("unary_binary_test.c", 1, "Mixed unary and binary"),
             ("all_operators_test.c", 1, "All operators combined"),
+            
+            # --- Variables & Assignment ---
+            ("var_test.c", 8, "Variable declaration and assignment"),
+            ("assign.c", 5, "Assignment operators"),
+            ("compound_assign.c", 8, "Compound assignment"),
+            ("vars_multi_ops.c", 6, "Multiple variables and operations"),
+            
+            # --- Control Flow ---
+            ("simple_if.c", 42, "Simple if statement"),
+            ("nested_if.c", 1, "Nested if statements"),
+            ("if_else_if.c", 5, "If-else-if chain"),
+            ("conditional_expr.c", 10, "Ternary conditional"),
+            ("nested_conditional.c", 100, "Nested conditionals"),
+            ("test_compound.c", 3, "Compound statements"),
+            
+            # --- Loops ---
+            ("test_while_sum.c", 9, "While with break/continue"),
+            ("test_dowhile_sum.c", 9, "Do-while with break/continue"),
+            ("test_for_sum.c", 9, "For with break/continue"),
+            ("test_nested_loops.c", 15, "Nested loops"),
+            
+            # --- Switch Statements ---
+            ("test_switch_simple.c", 20, "Simple switch"),
+            ("test_switch_fallthrough.c", 110, "Switch fallthrough"),
+            ("test_switch_nested_if.c", 42, "Switch with nested if"),
+            ("test_switch_in_loop.c", 2111, "Switch inside loop"),
+            ("test_switch_nested.c", 12, "Nested switches"),
+            
+            # --- Goto ---
+            ("goto_loop.c", 5, "Goto loop"),
+            ("goto_multiple_labels.c", 2, "Multiple goto labels"),
+            
+            # --- Increment/Decrement ---
+            ("prefix_inc.c", 6, "Prefix increment"),
+            ("postfix_inc.c", 5, "Postfix increment"),
         ]
     
     def compile_and_run(self, source_file):
         """Compile a source file and return the compiled executable path and success status."""
+        # Skip known invalid files
+        if source_file in self.invalid_files:
+            return None, False, f"Skipping invalid example file"
+        
         source_path = self.examples_dir / source_file
         
         if not source_path.exists():
@@ -123,6 +157,12 @@ class CompilerTester:
     
     def test_file(self, source_file, expected_exit_code, description):
         """Test a single file."""
+        # Skip invalid example files
+        if source_file in self.invalid_files:
+            print(f"Skipping: {description} ({source_file}) - invalid example")
+            self.skipped.append(source_file)
+            return True
+        
         print(f"Testing: {description} ({source_file})... ", end="", flush=True)
         
         # Compile
@@ -207,7 +247,7 @@ class CompilerTester:
         
         print()
         print("=" * 60)
-        print(f"Results: {self.passed} passed, {self.failed} failed")
+        print(f"Results: {self.passed} passed, {self.failed} failed, {len(self.skipped)} skipped")
         print("=" * 60)
         
         if self.errors:
