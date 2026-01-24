@@ -9,7 +9,8 @@ from parser import (
     Statement, Return, ExpressionStatement, Null,
     Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop,
     If, ConditionalExpression, Goto, GotoLabel, Compound, Block,
-    While, DoWhile, For, Break, Continue, InitDecl, InitExp
+    While, DoWhile, For, Break, Continue, InitDecl, InitExp,
+    Switch, Case, Default
 )
 
 temp_var_counter = 0
@@ -179,6 +180,16 @@ def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
         return Break(label=stmt.label)
     elif isinstance(stmt, Continue):
         return Continue(label=stmt.label)
+    elif isinstance(stmt, Switch):
+        resolved_expression = resolve_expression(stmt.expression, var_map)
+        resolved_body = resolve_statement(stmt.body, var_map)
+        return Switch(expression=resolved_expression, body=resolved_body, label=stmt.label)
+    elif isinstance(stmt, Case):
+        resolved_statement = resolve_statement(stmt.statement, var_map)
+        return Case(value=stmt.value, statement=resolved_statement)
+    elif isinstance(stmt, Default):
+        resolved_statement = resolve_statement(stmt.statement, var_map)
+        return Default(statement=resolved_statement)
     else:
         raise Exception(f"Unknown statement type: {stmt}")
 

@@ -4,6 +4,7 @@ This modeule perform label resolution.
 from parser import Program, Function, Block, BlockItem, BlockItemStatement, BlockItemDeclaration
 from parser import Statement, GotoLabel, Goto, Return, ExpressionStatement, Null, If, Compound
 from parser import While, DoWhile, For, Break, Continue
+from parser import Switch, Case, Default
 
 def resolve_labels_in_statement(statement: Statement, label_set: set, goto_list: list):
     if isinstance(statement, GotoLabel):
@@ -27,6 +28,12 @@ def resolve_labels_in_statement(statement: Statement, label_set: set, goto_list:
         resolve_labels_in_statement(statement.body, label_set, goto_list)
     elif isinstance(statement, (Break, Continue)):
         pass
+    elif isinstance(statement, Switch):
+        resolve_labels_in_statement(statement.body, label_set, goto_list)
+    elif isinstance(statement, Case):
+        resolve_labels_in_statement(statement.statement, label_set, goto_list)
+    elif isinstance(statement, Default):
+        resolve_labels_in_statement(statement.statement, label_set, goto_list)
     elif isinstance(statement, (ExpressionStatement, Return, Null)):
         pass
     else:
