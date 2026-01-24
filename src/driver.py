@@ -138,7 +138,14 @@ def main():
         
         if args.tacky:
             try:
-                tacky_ast = emit_tacky(ast)
+                from semantics.variable_resolution import validate_ast
+                from semantics.label_resolutuon import resolve_labels_in_program
+                from semantics.loop_labeling import label_loops
+        
+                validated_ast = validate_ast(ast)
+                validated_ast = resolve_labels_in_program(validated_ast)
+                validated_ast = label_loops(validated_ast)
+                tacky_ast = emit_tacky(validated_ast)
                 if args.debug:
                     from tacky import pretty_print_tacky_ast
                     print(pretty_print_tacky_ast(tacky_ast))
@@ -153,8 +160,10 @@ def main():
         try:
             from semantics.variable_resolution import validate_ast
             from semantics.label_resolutuon import resolve_labels_in_program
+            from semantics.loop_labeling import label_loops
             validated_ast = validate_ast(ast)
             validated_ast = resolve_labels_in_program(validated_ast)
+            validated_ast = label_loops(validated_ast)
             tacky_program = emit_tacky(validated_ast)
             assembly = generate_assembly(tacky_program)
         except Exception as e:

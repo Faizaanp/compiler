@@ -453,11 +453,11 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
         break_label = f"break_{stmt.label}" if stmt.label else "break_unknown"
         statements.append(Jump(condition='jmp', label=break_label))
     elif isinstance(stmt, ASTContinue):
-        continue_label = f"continue_{stmt.label}" if stmt.label else "continue_unknown"
+        continue_label = f"continue_{stmt.label}" if stmt.label else f"continue_{make_new_label()}"
         statements.append(Jump(condition='jmp', label=continue_label))
     elif isinstance(stmt, ASTWhile):
-        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
-        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+        continue_label = f"continue_{stmt.label}" if stmt.label else f"continue_{make_new_label()}"
+        break_label = f"break_{stmt.label}" if stmt.label else f"break_{make_new_label()}"
 
         statements.append(Label(name=continue_label))
         condition_val = emit_tacky_exp(stmt.condition, statements)
@@ -467,8 +467,8 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
         statements.append(Label(name=break_label))
     elif isinstance(stmt, ASTDoWhile):
         start_label = make_new_label()
-        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
-        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+        continue_label = f"continue_{stmt.label}" if stmt.label else f"continue_{make_new_label()}"
+        break_label = f"break_{stmt.label}" if stmt.label else f"break_{make_new_label()}"
 
         statements.append(Label(name=start_label))
         emit_tacky_statement(stmt.body, statements)
@@ -478,8 +478,8 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
         statements.append(Label(name=break_label))
     elif isinstance(stmt, ASTFor):
         start_label = make_new_label()
-        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
-        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+        continue_label = f"continue_{stmt.label}" if stmt.label else f"continue_{make_new_label()}"
+        break_label = f"break_{stmt.label}" if stmt.label else f"break_{make_new_label()}"
 
         if isinstance(stmt.init, ASTInitDecl):
             emit_tacky_declaration(stmt.init.declaration, statements)

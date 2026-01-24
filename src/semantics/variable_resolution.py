@@ -8,7 +8,8 @@ from parser import (
     Program, Function, BlockItemStatement, BlockItemDeclaration, Declaration,
     Statement, Return, ExpressionStatement, Null,
     Expression, Constant, Variable, UnaryExpression, BinaryExpression, Assignment, CompoundAssignment, Prefixop, Postfixop,
-    If, ConditionalExpression, Goto, GotoLabel, Compound, Block
+    If, ConditionalExpression, Goto, GotoLabel, Compound, Block,
+    While, DoWhile, For, Break, Continue, InitDecl, InitExp
 )
 
 temp_var_counter = 0
@@ -145,6 +146,39 @@ def resolve_statement(stmt: Statement, var_map: dict) -> Statement:
         new_var_map = copy_var_map(var_map)
         resolved_block = resolve_block(stmt.items, new_var_map)
         return Compound(items=resolved_block)
+    elif isinstance(stmt, While):
+        resolved_condition = resolve_expression(stmt.condition, var_map)
+        resolved_body = resolve_statement(stmt.body, var_map)
+        return While(condition=resolved_condition, body=resolved_body, label=stmt.label)
+    elif isinstance(stmt, DoWhile):
+        resolved_body = resolve_statement(stmt.body, var_map)
+        resolved_condition = resolve_expression(stmt.condition, var_map)
+        return DoWhile(body=resolved_body, condition=resolved_condition, label=stmt.label)
+    elif isinstance(stmt, For):
+        new_var_map = copy_var_map(var_map)
+        resolved_init = None
+        if isinstance(stmt.init, InitDecl):
+            resolved_decl = resolve_declaration(stmt.init.declaration, new_var_map)
+            resolved_init = InitDecl(declaration=resolved_decl)
+        elif isinstance(stmt.init, InitExp):
+            if stmt.init.expression is not None:
+                resolved_exp = resolve_expression(stmt.init.expression, new_var_map)
+                resolved_init = InitExp(expression=resolved_exp)
+            else:
+                resolved_init = InitExp(expression=None)
+        resolved_condition = None
+        if stmt.condition is not None:
+            resolved_condition = resolve_expression(stmt.condition, new_var_map)
+        resolved_post = None
+        if stmt.post is not None:
+            resolved_post = resolve_expression(stmt.post, new_var_map)
+        resolved_body = resolve_statement(stmt.body, new_var_map)
+        return For(init=resolved_init, condition=resolved_condition, post=resolved_post, 
+                   body=resolved_body, label=stmt.label)
+    elif isinstance(stmt, Break):
+        return Break(label=stmt.label)
+    elif isinstance(stmt, Continue):
+        return Continue(label=stmt.label)
     else:
         raise Exception(f"Unknown statement type: {stmt}")
 
