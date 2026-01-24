@@ -415,6 +415,13 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
     from parser import Goto as ASTGoto
     from parser import GotoLabel as ASTGotoLabel
     from parser import Compound as ASTCompound
+    from parser import Break as ASTBreak
+    from parser import Continue as ASTContinue
+    from parser import While as ASTWhile
+    from parser import For as ASTFor
+    from parser import InitDecl as ASTInitDecl
+    from parser import InitExp as ASTInitExp
+    from parser import DoWhile as ASTDoWhile
 
     if isinstance(stmt, ASTReturn):
         ret_exp = emit_tacky_exp(stmt.exp, statements)
@@ -442,6 +449,53 @@ def emit_tacky_statement(stmt, statements: typing.List[Statement]) -> None:
         emit_tacky_statement(stmt.statement, statements)
     elif isinstance(stmt, ASTCompound):
         emit_tacky_block(stmt.items, statements)
+    elif isinstance(stmt, ASTBreak):
+        break_label = f"break_{stmt.label}" if stmt.label else "break_unknown"
+        statements.append(Jump(condition='jmp', label=break_label))
+    elif isinstance(stmt, ASTContinue):
+        continue_label = f"continue_{stmt.label}" if stmt.label else "continue_unknown"
+        statements.append(Jump(condition='jmp', label=continue_label))
+    elif isinstance(stmt, ASTWhile):
+        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
+        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+
+        statements.append(Label(name=continue_label))
+        condition_val = emit_tacky_exp(stmt.condition, statements)
+        statements.append(Jump(condition='jz', label=break_label, src=condition_val))
+        emit_tacky_statement(stmt.body, statements)
+        statements.append(Jump(condition='jmp', label=continue_label))
+        statements.append(Label(name=break_label))
+    elif isinstance(stmt, ASTDoWhile):
+        start_label = make_new_label()
+        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
+        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+
+        statements.append(Label(name=start_label))
+        emit_tacky_statement(stmt.body, statements)
+        statements.append(Label(name=continue_label))
+        condition_val = emit_tacky_exp(stmt.condition, statements)
+        statements.append(Jump(condition='jnz', label=start_label, src=condition_val))
+        statements.append(Label(name=break_label))
+    elif isinstance(stmt, ASTFor):
+        start_label = make_new_label()
+        continue_label = f"continue_{make_new_label()}" if stmt.label else make_new_label()
+        break_label = f"break_{make_new_label()}" if stmt.label else make_new_label()
+
+        if isinstance(stmt.init, ASTInitDecl):
+            emit_tacky_declaration(stmt.init.declaration, statements)
+        elif isinstance(stmt.init, ASTInitExp):
+            if stmt.init.exp is not None:
+                emit_tacky_exp(stmt.init.exp, statements)
+        statements.append(Label(name=start_label))
+        if stmt.condition is not None:
+            condition_val = emit_tacky_exp(stmt.condition, statements)
+            statements.append(Jump(condition='jz', label=break_label, src=condition_val))
+        emit_tacky_statement(stmt.body, statements)
+        statements.append(Label(name=continue_label))
+        if stmt.post is not None:
+            emit_tacky_exp(stmt.post, statements)
+        statements.append(Jump(condition='jmp', label=start_label))
+        statements.append(Label(name=break_label))
     else:
         raise ValueError(f"Unknown statement type: {type(stmt)}")
     
