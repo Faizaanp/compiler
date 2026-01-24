@@ -192,7 +192,54 @@ class Block:
 class Compound:
     items: Block
 
-Statement = typing.Union[Return, ExpressionStatement, Null, If, GotoLabel, Goto, Compound]
+@dataclass
+class Break:
+    label: str = ""  
+
+@dataclass
+class Continue:
+    label: str = ""  
+
+@dataclass
+class While:
+    condition: 'Expression'
+    body: 'Statement'
+    label: str = ""  
+
+@dataclass
+class DoWhile:
+    body: 'Statement'
+    condition: 'Expression'
+    label: str = ""  
+
+@dataclass
+class ForInit:
+    pass
+
+@dataclass
+class InitDecl:
+    declaration: 'Declaration'
+
+@dataclass
+class InitExp:
+    exp: typing.Optional['Expression'] = None
+
+ForInitType = typing.Union[InitDecl, InitExp]
+
+@dataclass
+class For:
+    init: ForInitType
+    condition: typing.Optional['Expression']
+    post: typing.Optional['Expression']
+    body: 'Statement'
+    label: str = ""
+
+Statement = typing.Union[
+    Return, ExpressionStatement, Null, 
+    If, GotoLabel, Goto, 
+    Compound, While, For, Break, 
+    Continue, DoWhile
+]
 
 @dataclass
 class Declaration:
@@ -495,6 +542,11 @@ class parser:
         self.expect_token(TokenType.SEMICOLON)
         return Declaration(name=name_token.value, initializer=initializer)
     
+    def parse_optional_expression(self, end_token_type: TokenType) -> typing.Optional[Expression]:
+        if self.peek() and self.peek().type != end_token_type:
+            return self.parse_expression()
+        return None
+
     def parse_statement(self) -> Statement:
         next_token = self.peek()
         
@@ -526,6 +578,46 @@ class parser:
         elif next_token.type == TokenType.OPEN_BRACE:
             block = self.parse_block()
             return Compound(items=block)
+        elif next_token.type == TokenType.DO:
+            self.advance()
+            body = self.parse_statement()
+            self.expect_token(TokenType.WHILE)
+            self.expect_token(TokenType.OPEN_PARA)
+            condition = self.parse_expression()
+            self.expect_token(TokenType.CLOSE_PARA)
+            self.expect_token(TokenType.SEMICOLON)
+            return DoWhile(body=body, condition=condition)
+        elif next_token.type == TokenType.FOR:
+            self.advance()
+            self.expect_token(TokenType.OPEN_PARA)
+            if self.peek().type == TokenType.INT:
+                init_decl = self.parse_declaration()
+                init = InitDecl(declaration=init_decl)
+            else:
+                init_exp = self.parse_optional_expression(TokenType.SEMICOLON)
+                self.expect_token(TokenType.SEMICOLON)
+                init = InitExp(exp=init_exp)
+            condition = self.parse_optional_expression(TokenType.SEMICOLON)
+            self.expect_token(TokenType.SEMICOLON)
+            post = self.parse_optional_expression(TokenType.CLOSE_PARA)
+            self.expect_token(TokenType.CLOSE_PARA)
+            body = self.parse_statement()
+            return For(init=init, condition=condition, post=post, body=body)
+        elif next_token.type == TokenType.WHILE:
+            self.advance()
+            self.expect_token(TokenType.OPEN_PARA)
+            condition = self.parse_expression()
+            self.expect_token(TokenType.CLOSE_PARA)
+            body = self.parse_statement()
+            return While(condition=condition, body=body)
+        elif next_token.type == TokenType.BREAK:
+            self.advance()
+            self.expect_token(TokenType.SEMICOLON)
+            return Break()
+        elif next_token.type == TokenType.CONTINUE:
+            self.advance()
+            self.expect_token(TokenType.SEMICOLON)
+            return Continue()
         else:
             if next_token.type == TokenType.IDENTIFIER:
                 lookahead_pos = self.position + 1
@@ -714,6 +806,35 @@ def pretty_print_ast(node, indent: int =0):
         if node.else_branch:
             result += f"{prefix}Else:\n{pretty_print_ast(node.else_branch, indent + 2)}\n"
         return result.strip()
+    elif isinstance(node, Break):
+        return f"{prefix}Break"
+    elif isinstance(node, Continue):
+        return f"{prefix}Continue"
+    elif isinstance(node, While):
+        result = f"{prefix}While:\n{pretty_print_ast(node.condition, indent + 2)}\n"
+        result += f"{prefix}Body:\n{pretty_print_ast(node.body, indent + 2)}"
+        return result
+    elif isinstance(node, DoWhile):
+        result = f"{prefix}DoWhile:\n"
+        result += f"{prefix}Body:\n{pretty_print_ast(node.body, indent + 2)}\n"
+        result += f"{prefix}Condition:\n{pretty_print_ast(node.condition, indent + 2)}"
+        return result
+    elif isinstance(node, InitDecl):
+        return f"{prefix}InitDecl:\n{pretty_print_ast(node.declaration, indent + 2)}"
+    elif isinstance(node, InitExp):
+        if node.exp:
+            return f"{prefix}InitExp:\n{pretty_print_ast(node.exp, indent + 2)}"
+        else:
+            return f"{prefix}InitExp: (empty)"
+    elif isinstance(node, For):
+        result = f"{prefix}For:\n"
+        result += f"{prefix}Init:\n{pretty_print_ast(node.init, indent + 2)}\n"
+        if node.condition:
+            result += f"{prefix}Condition:\n{pretty_print_ast(node.condition, indent + 2)}\n"
+        if node.post:
+            result += f"{prefix}Post:\n{pretty_print_ast(node.post, indent + 2)}\n"
+        result += f"{prefix}Body:\n{pretty_print_ast(node.body, indent + 2)}"
+        return result
     return f"{prefix}{node}"
 
 def parse(tokens):
